@@ -30,6 +30,7 @@ import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.data.BackupRepository
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.InMemoryBackupFiles
+import com.podxboq.yahora.data.InMemoryTagViewStore
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagRepository
 import com.podxboq.yahora.data.YahoraDatabase
@@ -76,7 +77,7 @@ class YahoraAppTest {
 
     @Test
     fun `the context menu opens the detail, and back returns to the cloud`() {
-        composeRule.setContent { YahoraApp(tagRepository, entryRepository, backupRepository) }
+        composeRule.setContent { YahoraApp(tagRepository, entryRepository, backupRepository, InMemoryTagViewStore()) }
 
         composeRule.onNodeWithText("Coffee").performTouchInput { longClick() }
         composeRule.onNodeWithText("View entries").performClick()
@@ -92,7 +93,7 @@ class YahoraAppTest {
 
     @Test
     fun `the overflow menu opens the statistics, and back returns to the cloud`() {
-        composeRule.setContent { YahoraApp(tagRepository, entryRepository, backupRepository) }
+        composeRule.setContent { YahoraApp(tagRepository, entryRepository, backupRepository, InMemoryTagViewStore()) }
 
         composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.onNodeWithText("Statistics").performClick()

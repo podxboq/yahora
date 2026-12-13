@@ -142,6 +142,11 @@ These are easy to get wrong; the spec is deliberate about each one.
 - The cloud uses a flowing layout where **each chip is as wide as its name**.
   The spec's "uniform size" refers to typography — every tag uses the same font
   size and weight, with no per-tag styling — not to a uniform chip width.
+- **The cloud has three views**, picked from the top bar: compact (32dp chips),
+  normal (48dp, the default) and list (one tag per full-width row). They exist
+  for poor eyesight and limited hand mobility, and change only size and layout:
+  order, star, colour and gestures are the same in all three. The choice is a
+  preference (`TagViewStore`), not part of the database or its backups.
 - **The cloud's actions live in a fixed bottom bar**, never in a floating
   button. A button drawn over the cloud can hide a short chip completely, and
   invites a tap meant for a tag. The bar is a row, leaving room for more actions.

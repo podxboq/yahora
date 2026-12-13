@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.podxboq.yahora.data.BackupRepository
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.TagRepository
+import com.podxboq.yahora.data.TagViewStore
 
 /** Where the app is. The cloud is home; the other two sit on top of it. */
 private sealed interface Destination {
@@ -73,6 +74,7 @@ fun YahoraApp(
     tagRepository: TagRepository,
     entryRepository: EntryRepository,
     backupRepository: BackupRepository,
+    tagViewStore: TagViewStore,
     modifier: Modifier = Modifier,
 ) {
     var destination by rememberSaveable(stateSaver = DestinationSaver) {
@@ -100,6 +102,7 @@ fun YahoraApp(
                         tagRepository,
                         entryRepository,
                         backupRepository,
+                        tagViewStore,
                     ),
                 ),
                 onOpenTagDetail = { tag -> destination = Destination.TagDetail(tag.id) },

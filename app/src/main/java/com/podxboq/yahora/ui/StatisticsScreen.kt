@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.podxboq.yahora.R
+import com.podxboq.yahora.data.TagView
 import java.time.format.DateTimeFormatter
 
 /** Everything the statistics screen can ask of its host. */
@@ -240,6 +241,7 @@ private fun StatisticsTreeRow(
                 // The tag as the cloud draws it, colour included, so it is
                 // recognised rather than read.
                 is StatisticsRow.TagRow -> TagChipFace(
+                    view = TagView.COMPACT,
                     name = row.count.tag.name,
                     isFavorite = row.count.tag.isFavorite,
                     color = row.count.tag.color?.let(::Color),

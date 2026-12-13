@@ -25,6 +25,7 @@ import androidx.room.Room
 import com.podxboq.yahora.data.BackupRepository
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.InMemoryBackupFiles
+import com.podxboq.yahora.data.InMemoryTagViewStore
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagRepository
 import com.podxboq.yahora.data.YahoraDatabase
@@ -68,6 +69,7 @@ class TagCloudUndoTest {
             tagRepository = TagRepository(database.tagDao()),
             entryRepository = EntryRepository(database.entryDao()),
             backupRepository = BackupRepository(database.backupDao(), InMemoryBackupFiles()),
+            tagViewStore = InMemoryTagViewStore(),
         )
         tagId = runBlocking { database.tagDao().insert(Tag(name = "Coffee")) }
     }

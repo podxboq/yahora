@@ -24,6 +24,7 @@ import androidx.activity.enableEdgeToEdge
 import com.podxboq.yahora.data.BackupRepository
 import com.podxboq.yahora.data.ContentResolverBackupFiles
 import com.podxboq.yahora.data.EntryRepository
+import com.podxboq.yahora.data.SharedPreferencesTagViewStore
 import com.podxboq.yahora.data.TagRepository
 import com.podxboq.yahora.data.YahoraDatabase
 import com.podxboq.yahora.ui.YahoraApp
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
             database.backupDao(),
             ContentResolverBackupFiles(contentResolver),
         )
+        val tagViewStore = SharedPreferencesTagViewStore(getPreferences(MODE_PRIVATE))
 
         setContent {
             YahoraTheme {
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
                     tagRepository = tagRepository,
                     entryRepository = entryRepository,
                     backupRepository = backupRepository,
+                    tagViewStore = tagViewStore,
                 )
             }
         }

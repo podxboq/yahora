@@ -24,9 +24,11 @@ import com.podxboq.yahora.data.BackupRepository
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.InMemoryBackupFiles
+import com.podxboq.yahora.data.InMemoryTagViewStore
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagName
 import com.podxboq.yahora.data.TagRepository
+import com.podxboq.yahora.data.TagView
 import com.podxboq.yahora.data.YahoraDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +74,7 @@ class TagCloudViewModelTest {
             tagRepository = TagRepository(database.tagDao()),
             entryRepository = EntryRepository(database.entryDao()) { NOW },
             backupRepository = backupRepository(),
+            tagViewStore = InMemoryTagViewStore(),
         )
     }
 
@@ -79,6 +82,34 @@ class TagCloudViewModelTest {
     fun tearDown() {
         database.close()
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `the cloud opens in the view chosen last time`() = runTest(dispatcher) {
+        val remembering = TagCloudViewModel(
+            tagRepository = TagRepository(database.tagDao()),
+            entryRepository = EntryRepository(database.entryDao()) { NOW },
+            backupRepository = backupRepository(),
+            tagViewStore = InMemoryTagViewStore(TagView.LIST),
+        )
+
+        assertEquals(TagView.LIST, remembering.uiState.value.tagView)
+    }
+
+    @Test
+    fun `choosing a view shows it and remembers it`() = runTest(dispatcher) {
+        val store = InMemoryTagViewStore()
+        val choosing = TagCloudViewModel(
+            tagRepository = TagRepository(database.tagDao()),
+            entryRepository = EntryRepository(database.entryDao()) { NOW },
+            backupRepository = backupRepository(),
+            tagViewStore = store,
+        )
+
+        choosing.onViewSelected(TagView.COMPACT)
+
+        assertEquals(TagView.COMPACT, choosing.uiState.value.tagView)
+        assertEquals(TagView.COMPACT, store.read())
     }
 
     @Test

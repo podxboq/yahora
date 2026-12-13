@@ -33,11 +33,15 @@
     <string name="rename_failed">Could not rename %1$s: that tag no longer exists</string>
     <string name="delete_failed">Could not delete %1$s: it has entries now</string>
 
+    <!-- The three buttons in the top bar; read by screen readers. -->
+    <string name="view_compact">Compact view</string>
+    <string name="view_normal">Normal view</string>
+    <string name="view_list">List view</string>
+
     <!-- Long-press context menu. -->
     <string name="tag_menu_view_entries">View entries</string>
     <string name="tag_menu_rename">Rename</string>
     <string name="tag_menu_delete">Delete</string>
-    <!-- Debug builds only: discards the tag together with its history. -->
     <string name="tag_menu_favorite">Mark as favorite</string>
     <string name="tag_menu_unfavorite">Remove from favorites</string>
     <!-- Offered when the tag has no colour; the other one when it has. -->

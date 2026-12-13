@@ -1,0 +1,5 @@
+Más fácil de ver y de tocar: elige entre tres vistas en la barra superior — compacta, normal con etiquetas más grandes, o lista con una etiqueta por fila. La normal es la nueva vista por defecto.
+
+«Añadir etiqueta» pasa a una barra inferior y ya no tapa ninguna etiqueta.
+
+Una pulsación larga sobre un registro antiguo explica por qué ya no se puede borrar.

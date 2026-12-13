@@ -1,0 +1,5 @@
+Easier to see and to tap: choose between three views from the top bar — compact, normal with larger tags, or a list with one tag per row. Normal is the new default.
+
+"Add tag" now sits in its own bar at the bottom and no longer covers any tag.
+
+A long press on an old entry now says why it can no longer be deleted.

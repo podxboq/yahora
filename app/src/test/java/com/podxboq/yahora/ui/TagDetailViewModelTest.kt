@@ -27,6 +27,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -183,6 +184,35 @@ class TagDetailViewModelTest {
         viewModel.onEntryLongClick(entry)
 
         assertNull(viewModel.uiState.value.menuEntryId)
+    }
+
+    @Test
+    fun `long pressing an entry past the window says why nothing opens`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.months.single().days.single().times.single()
+
+        now = at("2026-08-14T09:20:31")
+        viewModel.onEntryLongClick(entry)
+
+        assertEquals(TagDetailMessage.DeleteWindowClosed, viewModel.messages.first())
+    }
+
+    @Test
+    fun `confirming a deletion too late says why nothing was deleted`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.months.single().days.single().times.single()
+        viewModel.onDeleteEntryClick(entry)
+
+        now = at("2026-08-14T09:20:31")
+        viewModel.onConfirmDeleteEntry()
+
+        assertEquals(TagDetailMessage.DeleteWindowClosed, viewModel.messages.first())
     }
 
     @Test

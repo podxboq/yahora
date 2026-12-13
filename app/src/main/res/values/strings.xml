@@ -145,4 +145,9 @@
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>
     </plurals>
+    <!-- Said on a long press too late to delete that entry. -->
+    <plurals name="delete_window_closed">
+        <item quantity="one">An entry can only be deleted during the %d minute after it is logged</item>
+        <item quantity="other">An entry can only be deleted during the %d minutes after it is logged</item>
+    </plurals>
 </resources>

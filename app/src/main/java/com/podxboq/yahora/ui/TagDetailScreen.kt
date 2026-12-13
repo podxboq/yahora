@@ -64,6 +64,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
 import com.podxboq.yahora.R
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.ui.theme.YahoraTheme
@@ -96,9 +100,23 @@ fun TagDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val minutes = (TagDetailViewModel.DELETE_WINDOW_MILLIS / 60_000).toInt()
+    val deleteWindowClosed =
+        pluralStringResource(R.plurals.delete_window_closed, minutes, minutes)
+
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collectLatest { message ->
+            when (message) {
+                TagDetailMessage.DeleteWindowClosed ->
+                    snackbarHostState.showSnackbar(deleteWindowClosed)
+            }
+        }
+    }
 
     TagDetailContent(
         state = state,
+        snackbarHostState = snackbarHostState,
         callbacks = TagDetailCallbacks(
             onToggleNode = viewModel::onToggleNode,
             onBack = onBack,
@@ -124,9 +142,11 @@ fun TagDetailContent(
     state: TagDetailUiState,
     callbacks: TagDetailCallbacks,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {

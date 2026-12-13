@@ -26,6 +26,9 @@ import com.podxboq.yahora.data.TagRepository
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +48,12 @@ sealed interface DeletionScope {
  * when the dialog opens, so the count it states is the count that goes.
  */
 data class PendingBulkDeletion(val scope: DeletionScope, val entries: List<Entry>)
+
+/** A one-shot announcement, kept out of the state so it is never replayed. */
+sealed interface TagDetailMessage {
+    /** An entry was asked to go after [TagDetailViewModel.DELETE_WINDOW_MILLIS]. */
+    data object DeleteWindowClosed : TagDetailMessage
+}
 
 data class TagDetailUiState(
     val tagName: String = "",
@@ -80,6 +89,9 @@ class TagDetailViewModel(
     private val _uiState = MutableStateFlow(TagDetailUiState())
     val uiState: StateFlow<TagDetailUiState> = _uiState.asStateFlow()
 
+    private val _messages = Channel<TagDetailMessage>(Channel.BUFFERED)
+    val messages: Flow<TagDetailMessage> = _messages.receiveAsFlow()
+
     init {
         viewModelScope.launch {
             combine(
@@ -114,10 +126,14 @@ class TagDetailViewModel(
 
     /**
      * A long press on an entry offers what can be done to it — which, once the
-     * deletion window has passed, is nothing at all, so no menu opens.
+     * deletion window has passed, is nothing at all. No menu opens then, but
+     * the reason is said: silence reads as a broken app.
      */
     fun onEntryLongClick(node: TimeNode) {
-        if (!isDeletable(node)) return
+        if (!isDeletable(node)) {
+            explainDeleteWindow()
+            return
+        }
         _uiState.update { it.copy(menuEntryId = node.entry.id) }
     }
 
@@ -129,6 +145,10 @@ class TagDetailViewModel(
      */
     private fun isDeletable(node: TimeNode): Boolean =
         now() - node.entry.timestamp <= DELETE_WINDOW_MILLIS
+
+    private fun explainDeleteWindow() {
+        _messages.trySend(TagDetailMessage.DeleteWindowClosed)
+    }
 
     fun onDismissEntryMenu() {
         _uiState.update { it.copy(menuEntryId = null) }
@@ -151,6 +171,7 @@ class TagDetailViewModel(
         // Checked again here: the dialog may have sat open past the window.
         if (!isDeletable(node)) {
             onDismissDeleteEntry()
+            explainDeleteWindow()
             return
         }
         viewModelScope.launch {

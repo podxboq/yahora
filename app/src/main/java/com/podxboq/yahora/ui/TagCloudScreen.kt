@@ -45,10 +45,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -252,11 +253,7 @@ fun TagCloudContent(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = callbacks.onAddTagClick) {
-                Text(stringResource(R.string.add_tag))
-            }
-        },
+        bottomBar = { CloudActionBar(callbacks) },
     ) { innerPadding ->
         if (state.tags.isEmpty()) {
             EmptyTagCloud(modifier = Modifier.padding(innerPadding))
@@ -489,6 +486,24 @@ private val ChipHeight = 32.dp
 
 /** The chip's padding before its content, and so also how far a colour tab shows. */
 private val ChipPaddingStart = 12.dp
+
+/**
+ * The cloud's actions, in a bar of their own so that no tag can ever end up
+ * underneath one. A row, so later actions have somewhere to go.
+ */
+@Composable
+private fun CloudActionBar(callbacks: TagCloudCallbacks) {
+    BottomAppBar {
+        Button(
+            onClick = callbacks.onAddTagClick,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        ) {
+            Text(stringResource(R.string.add_tag))
+        }
+    }
+}
 
 /**
  * What the app does with the log as a whole, rather than with one tag. Out of

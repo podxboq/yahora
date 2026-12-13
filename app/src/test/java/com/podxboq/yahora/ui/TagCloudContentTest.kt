@@ -17,8 +17,11 @@
  */
 package com.podxboq.yahora.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -31,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.podxboq.yahora.data.Backup
@@ -526,6 +530,41 @@ class TagCloudContentTest {
         composeRule.onNodeWithText("Apply").performClick()
 
         assertEquals(0xFF1E88E5.toInt(), applied)
+    }
+
+    @Test
+    fun `no tag is ever covered by the add button, however far the cloud scrolls`() {
+        val tags = (1L..200L).map { Tag(id = it, name = "Tag $it") }
+        composeRule.setContent {
+            TagCloudContent(state = TagCloudUiState(tags = tags), callbacks = noopCallbacks)
+        }
+
+        val last = composeRule.onNodeWithText("Tag 200").performScrollTo()
+
+        val lastBottom = last.getUnclippedBoundsInRoot().bottom
+        val buttonTop = composeRule.onNodeWithText("Add tag").getUnclippedBoundsInRoot().top
+        assert(lastBottom <= buttonTop) {
+            "The last tag ends at $lastBottom, under the button that starts at $buttonTop"
+        }
+    }
+
+    @Test
+    fun `a snackbar appears above the add button, not over it`() {
+        val snackbarHostState = SnackbarHostState()
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(),
+                callbacks = noopCallbacks,
+                snackbarHostState = snackbarHostState,
+            )
+            LaunchedEffect(Unit) { snackbarHostState.showSnackbar("Logged") }
+        }
+
+        val snackbarBottom = composeRule.onNodeWithText("Logged").getUnclippedBoundsInRoot().bottom
+        val buttonTop = composeRule.onNodeWithText("Add tag").getUnclippedBoundsInRoot().top
+        assert(snackbarBottom <= buttonTop) {
+            "The snackbar ends at $snackbarBottom, over the button that starts at $buttonTop"
+        }
     }
 
     private val noopCallbacks = TagCloudCallbacks(

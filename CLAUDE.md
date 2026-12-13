@@ -142,6 +142,9 @@ These are easy to get wrong; the spec is deliberate about each one.
 - The cloud uses a flowing layout where **each chip is as wide as its name**.
   The spec's "uniform size" refers to typography — every tag uses the same font
   size and weight, with no per-tag styling — not to a uniform chip width.
+- **The cloud's actions live in a fixed bottom bar**, never in a floating
+  button. A button drawn over the cloud can hide a short chip completely, and
+  invites a tap meant for a tag. The bar is a row, leaving room for more actions.
 - **Long press** opens a context menu: rename, toggle favorite, view entries,
   and delete tag (only when it has no entries). Inapplicable actions are
   **omitted**, not greyed out. All four are built. Each item names what it will

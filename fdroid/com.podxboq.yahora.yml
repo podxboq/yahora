@@ -57,7 +57,7 @@ Builds:
 
   - versionName: 0.3.0
     versionCode: 3
-    commit: v0.3.0
+    commit: 4c96a9749e0bc31b333e26e60b12d3418e1eef02
     subdir: app
     gradle:
       - yes

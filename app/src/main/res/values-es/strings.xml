@@ -111,4 +111,9 @@
         <item quantity="many">%d de registros</item>
         <item quantity="other">%d registros</item>
     </plurals>
+    <!-- Said on a long press too late to delete that entry. -->
+    <plurals name="delete_window_closed">
+        <item quantity="one">Un registro solo se puede borrar durante el %d minuto siguiente a anotarlo</item>
+        <item quantity="other">Un registro solo se puede borrar durante los %d minutos siguientes a anotarlo</item>
+    </plurals>
 </resources>

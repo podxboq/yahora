@@ -188,7 +188,8 @@ These are easy to get wrong; the spec is deliberate about each one.
 - **Deleting an entry is for slips of the finger** — a chip tapped twice, the
   chip next to the intended one — and those are noticed within seconds. So the
   action is offered for `DELETE_WINDOW` after the entry was logged and then
-  withdrawn: a long press on an older entry opens nothing. The snackbar's undo
+  withdrawn: a long press on an older entry opens nothing, and a snackbar says
+  why, since silence reads as a broken app. The snackbar's undo
   covers the first few seconds; this covers noticing on the way to pocketing the
   phone. Because entries are never edited, `timestamp` is also the moment of
   creation, so the window needs no extra column to measure from.

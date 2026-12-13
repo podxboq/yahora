@@ -20,6 +20,12 @@ package com.podxboq.yahora.ui
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,6 +46,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.podxboq.yahora.data.Backup
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.data.Tag
+import com.podxboq.yahora.data.TagView
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -567,7 +574,88 @@ class TagCloudContentTest {
         }
     }
 
+    @Test
+    fun `the top bar offers the three views and marks the current one`() {
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tagView = TagView.LIST),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("List view").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Normal view").assertIsNotSelected()
+        composeRule.onNodeWithContentDescription("Compact view").assertIsNotSelected()
+    }
+
+    @Test
+    fun `tapping a view button asks for that view`() {
+        val asked = mutableListOf<TagView>()
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(),
+                callbacks = noopCallbacks.copy(onViewSelected = { asked += it }),
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Compact view").performClick()
+        composeRule.onNodeWithContentDescription("List view").performClick()
+
+        assertEquals(listOf(TagView.COMPACT, TagView.LIST), asked)
+    }
+
+    @Test
+    fun `the compact view keeps the small chips`() {
+        showTea(TagView.COMPACT)
+
+        val height = composeRule.onNodeWithText("Tea").getUnclippedBoundsInRoot()
+            .let { it.bottom - it.top }
+        assert(height < 48.dp) { "A compact chip should stay small, was $height" }
+    }
+
+    @Test
+    fun `the normal view has chips tall enough to hit`() {
+        showTea(TagView.NORMAL)
+
+        composeRule.onNodeWithText("Tea").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `the list view gives each tag a whole row`() {
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(
+                    tags = listOf(
+                        Tag(id = 1, name = "Coffee"),
+                        Tag(id = 2, name = "Tea", isFavorite = true),
+                    ),
+                    tagView = TagView.LIST,
+                ),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        val screen = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val coffee = composeRule.onNodeWithText("Coffee")
+        val tea = composeRule.onNodeWithText("Tea")
+        coffee.assertHeightIsAtLeast(56.dp)
+        coffee.assertWidthIsEqualTo(screen.right - screen.left - 32.dp)
+        tea.assertWidthIsEqualTo(screen.right - screen.left - 32.dp)
+        // Alphabetical still: a favorite does not climb the list.
+        assert(coffee.getUnclippedBoundsInRoot().bottom <= tea.getUnclippedBoundsInRoot().top)
+    }
+
+    private fun showTea(view: TagView) {
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tags = listOf(Tag(id = 1, name = "Tea")), tagView = view),
+                callbacks = noopCallbacks,
+            )
+        }
+    }
+
     private val noopCallbacks = TagCloudCallbacks(
+        onViewSelected = {},
         onAddTagClick = {},
         onDraftNameChange = {},
         onConfirmAddTag = {},

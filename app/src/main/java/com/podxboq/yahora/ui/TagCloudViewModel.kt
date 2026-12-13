@@ -35,6 +35,8 @@ import com.podxboq.yahora.data.SaveBackupResult
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagName
 import com.podxboq.yahora.data.TagRepository
+import com.podxboq.yahora.data.TagView
+import com.podxboq.yahora.data.TagViewStore
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,7 @@ enum class TagNameError {
 
 data class TagCloudUiState(
     val tags: List<Tag> = emptyList(),
+    val tagView: TagView = TagView.NORMAL,
     val isAddDialogVisible: Boolean = false,
     val draftName: String = "",
     val nameError: TagNameError? = null,
@@ -114,9 +117,10 @@ class TagCloudViewModel(
     private val tagRepository: TagRepository,
     private val entryRepository: EntryRepository,
     private val backupRepository: BackupRepository,
+    private val tagViewStore: TagViewStore,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TagCloudUiState())
+    private val _uiState = MutableStateFlow(TagCloudUiState(tagView = tagViewStore.read()))
     val uiState: StateFlow<TagCloudUiState> = _uiState.asStateFlow()
 
     private val _messages = Channel<TagCloudMessage>(Channel.BUFFERED)
@@ -133,6 +137,12 @@ class TagCloudViewModel(
                 _uiState.update { it.copy(tagIdsWithEntries = ids.toSet()) }
             }
         }
+    }
+
+    /** Redraws the cloud another way, now and on every later start. */
+    fun onViewSelected(view: TagView) {
+        tagViewStore.write(view)
+        _uiState.update { it.copy(tagView = view) }
     }
 
     /**
@@ -352,11 +362,17 @@ class TagCloudViewModel(
             tagRepository: TagRepository,
             entryRepository: EntryRepository,
             backupRepository: BackupRepository,
+            tagViewStore: TagViewStore,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    TagCloudViewModel(tagRepository, entryRepository, backupRepository) as T
+                    TagCloudViewModel(
+                        tagRepository,
+                        entryRepository,
+                        backupRepository,
+                        tagViewStore,
+                    ) as T
             }
     }
 }

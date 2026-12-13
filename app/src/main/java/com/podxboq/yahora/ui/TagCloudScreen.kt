@@ -64,6 +64,14 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +95,7 @@ import com.podxboq.yahora.data.Backup
 import com.podxboq.yahora.data.BackupProblem
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagName
+import com.podxboq.yahora.data.TagView
 import com.podxboq.yahora.ui.theme.YahoraTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Date
@@ -96,6 +105,7 @@ import java.util.Date
  * stateless content is easy to drive from tests.
  */
 data class TagCloudCallbacks(
+    val onViewSelected: (TagView) -> Unit,
     val onAddTagClick: () -> Unit,
     val onDraftNameChange: (String) -> Unit,
     val onConfirmAddTag: () -> Unit,
@@ -161,6 +171,7 @@ fun TagCloudScreen(
         state = state,
         snackbarHostState = snackbarHostState,
         callbacks = TagCloudCallbacks(
+            onViewSelected = viewModel::onViewSelected,
             onAddTagClick = viewModel::onAddTagClick,
             onDraftNameChange = viewModel::onDraftNameChange,
             onConfirmAddTag = viewModel::onConfirmAddTag,
@@ -249,7 +260,10 @@ fun TagCloudContent(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                actions = { OverflowMenu(callbacks) },
+                actions = {
+                    ViewSwitcher(state.tagView, callbacks.onViewSelected)
+                    OverflowMenu(callbacks)
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -265,11 +279,12 @@ fun TagCloudContent(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(state.tagView.rowSpacing),
             ) {
                 state.tags.forEach { tag ->
                     TagChip(
                         tag = tag,
+                        view = state.tagView,
                         isMenuOpen = state.menuTagId == tag.id,
                         hasEntries = state.hasEntries(tag.id),
                         callbacks = callbacks,
@@ -293,6 +308,7 @@ fun TagCloudContent(
     state.colouringTag?.let { tag ->
         ColorPickerDialog(
             tag = tag,
+            view = state.tagView,
             onConfirm = callbacks.onConfirmColor,
             onDismiss = callbacks.onDismissColorDialog,
         )
@@ -332,25 +348,29 @@ fun TagCloudContent(
 @Composable
 private fun TagChip(
     tag: Tag,
+    view: TagView,
     isMenuOpen: Boolean,
     hasEntries: Boolean,
     callbacks: TagCloudCallbacks,
 ) {
-    val view = LocalView.current
+    val hostView = LocalView.current
 
-    Box {
+    val width = if (view == TagView.LIST) Modifier.fillMaxWidth() else Modifier
+
+    Box(width) {
         TagChipFace(
             name = tag.name,
             isFavorite = tag.isFavorite,
             color = tag.color?.let(::Color),
-            modifier = Modifier
+            view = view,
+            modifier = width
                 .combinedClickable(
                     role = Role.Button,
                     onClick = {
                         // The tap is the whole interaction and nothing moves on
                         // screen, so a haptic tick is the confirmation you get
                         // without having to look.
-                        view.performHapticFeedback(
+                        hostView.performHapticFeedback(
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                 HapticFeedbackConstants.CONFIRM
                             } else {
@@ -360,7 +380,7 @@ private fun TagChip(
                         callbacks.onTagClick(tag)
                     },
                     onLongClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        hostView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         callbacks.onTagLongClick(tag)
                     },
                 ),
@@ -436,6 +456,7 @@ fun TagChipFace(
     name: String,
     isFavorite: Boolean,
     color: Color?,
+    view: TagView,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.small
@@ -450,8 +471,9 @@ fun TagChipFace(
         }
         Surface(
             modifier = Modifier
+                .then(if (view == TagView.LIST) Modifier.fillMaxWidth() else Modifier)
                 .padding(start = if (color != null) ChipPaddingStart else 0.dp)
-                .heightIn(min = ChipHeight),
+                .heightIn(min = view.chipHeight),
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -473,8 +495,10 @@ fun TagChipFace(
                 // the length cap alone does not guarantee the name fits.
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
+                    style = view.textStyle,
+                    // A list row has room to grow downwards, so there the whole
+                    // name shows however large the system font is.
+                    maxLines = if (view == TagView.LIST) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -482,7 +506,26 @@ fun TagChipFace(
     }
 }
 
-private val ChipHeight = 32.dp
+private val TagView.chipHeight: Dp
+    get() = when (this) {
+        TagView.COMPACT -> 32.dp
+        TagView.NORMAL -> 48.dp
+        TagView.LIST -> 56.dp
+    }
+
+private val TagView.rowSpacing: Dp
+    get() = when (this) {
+        TagView.COMPACT -> 4.dp
+        TagView.NORMAL -> 12.dp
+        TagView.LIST -> 8.dp
+    }
+
+private val TagView.textStyle: TextStyle
+    @Composable get() = when (this) {
+        TagView.COMPACT -> MaterialTheme.typography.labelLarge
+        TagView.NORMAL -> MaterialTheme.typography.titleMedium
+        TagView.LIST -> MaterialTheme.typography.titleLarge
+    }
 
 /** The chip's padding before its content, and so also how far a colour tab shows. */
 private val ChipPaddingStart = 12.dp
@@ -504,6 +547,52 @@ private fun CloudActionBar(callbacks: TagCloudCallbacks) {
         }
     }
 }
+
+/**
+ * The three ways of drawing the cloud, one tap apart. The current one is filled
+ * with the strongest colour of the theme: a faint tint is exactly what someone
+ * with poor eyesight, who most needs these buttons, would not see.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewSwitcher(selected: TagView, onSelect: (TagView) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.width(144.dp)) {
+        TagView.entries.forEachIndexed { index, view ->
+            SegmentedButton(
+                selected = view == selected,
+                onClick = { onSelect(view) },
+                shape = SegmentedButtonDefaults.itemShape(index, TagView.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                contentPadding = PaddingValues(0.dp),
+                // No check mark: there is only room for the view's own icon.
+                icon = {},
+            ) {
+                Icon(
+                    painter = painterResource(view.icon),
+                    contentDescription = stringResource(view.label),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+private val TagView.icon: Int
+    get() = when (this) {
+        TagView.COMPACT -> R.drawable.ic_view_compact
+        TagView.NORMAL -> R.drawable.ic_view_normal
+        TagView.LIST -> R.drawable.ic_view_list
+    }
+
+private val TagView.label: Int
+    get() = when (this) {
+        TagView.COMPACT -> R.string.view_compact
+        TagView.NORMAL -> R.string.view_normal
+        TagView.LIST -> R.string.view_list
+    }
 
 /**
  * What the app does with the log as a whole, rather than with one tag. Out of
@@ -680,7 +769,7 @@ private fun TagCloudContentPreview() {
                 tags = listOf(Tag(id = 1, name = "Coffee"), Tag(id = 2, name = "Medication")),
             ),
             callbacks = TagCloudCallbacks(
-                {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                 {}, {}, {}, {}, {}, {},
             ),
         )

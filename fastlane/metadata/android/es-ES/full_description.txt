@@ -17,6 +17,8 @@ aplicación ni para hacerte volver.
 * Nube de etiquetas — las fichas fluyen por la pantalla, cada una tan ancha como
   su nombre y todas con el mismo tamaño de letra, ordenadas alfabéticamente. Las
   favoritas llevan una estrella, que cambia el énfasis pero nunca el orden.
+* Tres vistas — compacta, normal con fichas más grandes o lista con una
+  etiqueta por fila, para vistas cansadas y manos poco firmes.
 * Registro de un toque — un toque corto anota el instante actual de inmediato,
   con un pulso háptico como confirmación, y ofrece deshacerlo desde su propio
   aviso.

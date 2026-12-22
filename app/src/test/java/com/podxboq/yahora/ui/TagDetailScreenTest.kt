@@ -17,7 +17,8 @@
  */
 package com.podxboq.yahora.ui
 
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
@@ -40,9 +41,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** The explanation reaching the screen, from the long press that asks for it. */
+/** The detail screen wired to a real view model and database. */
 @RunWith(RobolectricTestRunner::class)
-class TagDetailSnackbarTest {
+class TagDetailScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -70,9 +71,11 @@ class TagDetailSnackbarTest {
         viewModel = TagDetailViewModel(
             tagId = tagId,
             tagRepository = TagRepository(database.tagDao()),
-            entryRepository = EntryRepository(database.entryDao()),
+            // A year after the tap: well past the minutes a slip is noticed in.
+            entryRepository = EntryRepository(database.entryDao()) {
+                loggedAt + 365L * 24 * 60 * 60 * 1000
+            },
             zone = ZoneOffset.UTC,
-            now = { loggedAt + 60 * 60 * 1000L },
         )
     }
 
@@ -82,15 +85,17 @@ class TagDetailSnackbarTest {
     }
 
     @Test
-    fun `long pressing an old entry explains the five minute window`() {
+    fun `an entry logged long ago can still be deleted`() {
         composeRule.setContent { TagDetailScreen(viewModel, onBack = {}) }
 
         composeRule.onNodeWithText("August 2026").performClick()
         composeRule.onNodeWithText("Friday 14").performClick()
         composeRule.onNodeWithText("09:15:30").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Delete").performClick()
+        // The confirmation dialog's own button.
+        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.waitForIdle()
 
-        composeRule
-            .onNodeWithText("An entry can only be deleted during the 5 minutes after it is logged")
-            .assertIsDisplayed()
+        composeRule.onAllNodesWithText("09:15:30").assertCountEquals(0)
     }
 }

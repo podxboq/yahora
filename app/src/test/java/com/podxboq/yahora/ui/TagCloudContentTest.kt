@@ -645,6 +645,77 @@ class TagCloudContentTest {
         assert(coffee.getUnclippedBoundsInRoot().bottom <= tea.getUnclippedBoundsInRoot().top)
     }
 
+    @Test
+    fun `the bottom bar offers a search`() {
+        var searching = false
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tags = listOf(Tag(id = 1, name = "Tea"))),
+                callbacks = noopCallbacks.copy(onSearchClick = { searching = true }),
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Search tags").performClick()
+
+        assert(searching) { "Expected the search to be asked for" }
+    }
+
+    @Test
+    fun `an open search shows only the tags that match`() {
+        val tags = listOf(Tag(id = 1, name = "Coffee"), Tag(id = 2, name = "Tea"))
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tags = tags, searchQuery = "cof"),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        composeRule.onNodeWithText("Coffee").assertIsDisplayed()
+        composeRule.onNodeWithText("Tea").assertDoesNotExist()
+    }
+
+    @Test
+    fun `typing in the search reports the query`() {
+        var query: String? = null
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tags = listOf(Tag(id = 1, name = "Tea")), searchQuery = ""),
+                callbacks = noopCallbacks.copy(onSearchQueryChange = { query = it }),
+            )
+        }
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("te")
+
+        assertEquals("te", query)
+    }
+
+    @Test
+    fun `a search with no match says so`() {
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tags = listOf(Tag(id = 1, name = "Tea")), searchQuery = "zz"),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        composeRule.onNodeWithText("No tag matches “zz”").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an open search can be closed`() {
+        var closed = false
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tags = listOf(Tag(id = 1, name = "Tea")), searchQuery = "t"),
+                callbacks = noopCallbacks.copy(onCloseSearch = { closed = true }),
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Close search").performClick()
+
+        assert(closed) { "Expected the search to be closed" }
+    }
+
     private fun showTea(view: TagView) {
         composeRule.setContent {
             TagCloudContent(
@@ -678,5 +749,8 @@ class TagCloudContentTest {
         onRestoreClick = {},
         onConfirmRestore = {},
         onDismissRestoreDialog = {},
+        onSearchClick = {},
+        onSearchQueryChange = {},
+        onCloseSearch = {},
     )
 }

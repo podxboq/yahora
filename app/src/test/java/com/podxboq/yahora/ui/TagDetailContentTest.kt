@@ -139,6 +139,74 @@ class TagDetailContentTest {
     }
 
     @Test
+    fun `tapping an entry offers to change its time`() {
+        var editing: TimeNode? = null
+        composeRule.setContent {
+            TagDetailContent(
+                state = stateOf(expanded = setOf("2026-08", "2026-08-14")),
+                callbacks = noopCallbacks.copy(onEditEntryClick = { editing = it }),
+            )
+        }
+
+        composeRule.onNodeWithText("09:15:30").performClick()
+
+        assert(editing?.entry?.id == 1L) { "Expected the tap to open the time editor, was $editing" }
+    }
+
+    @Test
+    fun `the entry menu offers changing its time`() {
+        var editing: TimeNode? = null
+        composeRule.setContent {
+            TagDetailContent(
+                state = stateOf(expanded = setOf("2026-08", "2026-08-14"), menuEntryId = 1L),
+                callbacks = noopCallbacks.copy(onEditEntryClick = { editing = it }),
+            )
+        }
+
+        composeRule.onNodeWithText("Change time").performClick()
+
+        assert(editing?.entry?.id == 1L) { "Expected the menu to report the entry, was $editing" }
+    }
+
+    @Test
+    fun `the time editor says when a time is in the future`() {
+        val editing = stateOf().months.single().days.first().times.last()
+        composeRule.setContent {
+            TagDetailContent(
+                state = stateOf(
+                    expanded = setOf("2026-08", "2026-08-14"),
+                    entryBeingEdited = editing,
+                    editTimeError = EntryTimeError.IN_FUTURE,
+                ),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        composeRule.onNodeWithText("An entry cannot be in the future").assertIsDisplayed()
+    }
+
+    @Test
+    fun `confirming the time editor reports the picked date and time`() {
+        var picked: Triple<java.time.LocalDate, Int, Int>? = null
+        val editing = stateOf().months.single().days.first().times.last()
+        composeRule.setContent {
+            TagDetailContent(
+                state = stateOf(entryBeingEdited = editing),
+                callbacks = noopCallbacks.copy(
+                    onConfirmEditEntry = { date, hour, minute -> picked = Triple(date, hour, minute) },
+                ),
+            )
+        }
+
+        // Nothing changed in the pickers: the entry's own date and minute come back.
+        composeRule.onNodeWithText("Save").performClick()
+
+        assert(picked == Triple(java.time.LocalDate.parse("2026-08-14"), 9, 15)) {
+            "Expected the entry's own date and time, was $picked"
+        }
+    }
+
+    @Test
     fun `going back is offered`() {
         var back = false
         composeRule.setContent {
@@ -337,6 +405,8 @@ class TagDetailContentTest {
         pendingDeletion: TimeNode? = null,
         menuBranchKey: String? = null,
         bulkDeletion: PendingBulkDeletion? = null,
+        entryBeingEdited: TimeNode? = null,
+        editTimeError: EntryTimeError? = null,
     ) = TagDetailUiState(
         tagName = "Coffee",
         months = listOf(
@@ -350,6 +420,8 @@ class TagDetailContentTest {
         entryPendingDeletion = pendingDeletion,
         menuBranchKey = menuBranchKey,
         bulkDeletion = bulkDeletion,
+        entryBeingEdited = entryBeingEdited,
+        editTimeError = editTimeError,
     )
 
     private fun entryAt(id: Long, localDateTime: String): Entry =
@@ -373,5 +445,8 @@ class TagDetailContentTest {
         onDeleteAllEntriesClick = {},
         onConfirmBulkDeletion = {},
         onDismissBulkDeletion = {},
+        onEditEntryClick = {},
+        onConfirmEditEntry = { _, _, _ -> },
+        onDismissEditEntry = {},
     )
 }

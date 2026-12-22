@@ -5,6 +5,9 @@
     <string name="favorite_tag">Favorita</string>
 
     <string name="add_tag">Añadir etiqueta</string>
+    <string name="search_tags">Buscar etiquetas</string>
+    <string name="search_close">Cerrar búsqueda</string>
+    <string name="search_no_match">Ninguna etiqueta coincide con «%1$s»</string>
     <string name="add_tag_dialog_title">Nueva etiqueta</string>
     <string name="tag_name_label">Nombre</string>
     <string name="tag_name_error_blank">Escribe un nombre</string>
@@ -68,6 +71,12 @@
     <string name="action_back">Atrás</string>
     <string name="tag_detail_empty">Aún no hay registros</string>
     <string name="entry_menu_delete">Borrar</string>
+    <string name="entry_menu_edit_time">Cambiar hora</string>
+    <string name="edit_entry_dialog_title">Cambiar hora</string>
+    <string name="edit_entry_pick_date">Elegir fecha</string>
+    <string name="edit_entry_error_future">Un registro no puede estar en el futuro</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_ok">Aceptar</string>
     <string name="delete_entry_dialog_title">¿Borrar este registro?</string>
     <string name="delete_entry_dialog_text">Se registró a las %1$s. No se puede deshacer.</string>
     <string name="action_delete">Borrar</string>
@@ -110,10 +119,5 @@
         <item quantity="one">%d registro</item>
         <item quantity="many">%d de registros</item>
         <item quantity="other">%d registros</item>
-    </plurals>
-    <!-- Said on a long press too late to delete that entry. -->
-    <plurals name="delete_window_closed">
-        <item quantity="one">Un registro solo se puede borrar durante el %d minuto siguiente a anotarlo</item>
-        <item quantity="other">Un registro solo se puede borrar durante los %d minutos siguientes a anotarlo</item>
     </plurals>
 </resources>

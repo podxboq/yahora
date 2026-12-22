@@ -17,11 +17,18 @@
  */
 package com.podxboq.yahora.ui
 
+import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,19 +40,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,22 +73,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.flow.collectLatest
 import com.podxboq.yahora.R
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.ui.theme.YahoraTheme
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -91,6 +111,9 @@ data class TagDetailCallbacks(
     val onDeleteAllEntriesClick: () -> Unit,
     val onConfirmBulkDeletion: () -> Unit,
     val onDismissBulkDeletion: () -> Unit,
+    val onEditEntryClick: (TimeNode) -> Unit,
+    val onConfirmEditEntry: (date: LocalDate, hour: Int, minute: Int) -> Unit,
+    val onDismissEditEntry: () -> Unit,
 )
 
 @Composable
@@ -100,23 +123,9 @@ fun TagDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val minutes = (TagDetailViewModel.DELETE_WINDOW_MILLIS / 60_000).toInt()
-    val deleteWindowClosed =
-        pluralStringResource(R.plurals.delete_window_closed, minutes, minutes)
-
-    LaunchedEffect(viewModel) {
-        viewModel.messages.collectLatest { message ->
-            when (message) {
-                TagDetailMessage.DeleteWindowClosed ->
-                    snackbarHostState.showSnackbar(deleteWindowClosed)
-            }
-        }
-    }
 
     TagDetailContent(
         state = state,
-        snackbarHostState = snackbarHostState,
         callbacks = TagDetailCallbacks(
             onToggleNode = viewModel::onToggleNode,
             onBack = onBack,
@@ -131,6 +140,9 @@ fun TagDetailScreen(
             onDeleteAllEntriesClick = viewModel::onDeleteAllEntriesClick,
             onConfirmBulkDeletion = viewModel::onConfirmBulkDeletion,
             onDismissBulkDeletion = viewModel::onDismissBulkDeletion,
+            onEditEntryClick = viewModel::onEditEntryClick,
+            onConfirmEditEntry = viewModel::onConfirmEditEntry,
+            onDismissEditEntry = viewModel::onDismissEditEntry,
         ),
         modifier = modifier,
     )
@@ -142,11 +154,9 @@ fun TagDetailContent(
     state: TagDetailUiState,
     callbacks: TagDetailCallbacks,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -198,8 +208,16 @@ fun TagDetailContent(
                         },
                         callbacks = callbacks,
                         // Rows shift as branches open and close; animating the
-                        // move keeps the eye on the row it was reading.
-                        modifier = Modifier.animateItem(),
+                        // move keeps the eye on the row it was reading, and the
+                        // children fade in after the rows below have made room.
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(durationMillis = 220, delayMillis = 60),
+                            placementSpec = spring(
+                                stiffness = Spring.StiffnessMediumLow,
+                                visibilityThreshold = IntOffset.VisibilityThreshold,
+                            ),
+                            fadeOutSpec = tween(durationMillis = 120),
+                        ),
                     )
                 }
             }
@@ -212,6 +230,10 @@ fun TagDetailContent(
 
     state.bulkDeletion?.let { pending ->
         BulkDeletionDialog(pending = pending, tagName = state.tagName, callbacks = callbacks)
+    }
+
+    state.entryBeingEdited?.let { node ->
+        EditEntryTimeDialog(node = node, error = state.editTimeError, callbacks = callbacks)
     }
 }
 
@@ -270,10 +292,14 @@ private fun BulkDeletionDialog(
 
     AlertDialog(
         onDismissRequest = callbacks.onDismissBulkDeletion,
+        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
         title = { Text(pluralStringResource(R.plurals.bulk_delete_dialog_title, count, count)) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = callbacks.onConfirmBulkDeletion) {
+            TextButton(
+                onClick = callbacks.onConfirmBulkDeletion,
+                colors = destructiveButtonColors(),
+            ) {
                 Text(stringResource(R.string.action_delete))
             }
         },
@@ -293,10 +319,14 @@ private fun BulkDeletionDialog(
 private fun DeleteEntryDialog(node: TimeNode, callbacks: TagDetailCallbacks) {
     AlertDialog(
         onDismissRequest = callbacks.onDismissDeleteEntry,
+        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
         title = { Text(stringResource(R.string.delete_entry_dialog_title)) },
         text = { Text(stringResource(R.string.delete_entry_dialog_text, node.label())) },
         confirmButton = {
-            TextButton(onClick = callbacks.onConfirmDeleteEntry) {
+            TextButton(
+                onClick = callbacks.onConfirmDeleteEntry,
+                colors = destructiveButtonColors(),
+            ) {
                 Text(stringResource(R.string.action_delete))
             }
         },
@@ -307,6 +337,127 @@ private fun DeleteEntryDialog(node: TimeNode, callbacks: TagDetailCallbacks) {
         },
     )
 }
+
+/**
+ * Moves an entry to another moment: a date, picked from a calendar, and a time
+ * to the minute. The repository refuses a moment in the future; the calendar
+ * only offers days up to today, so that refusal is rare.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditEntryTimeDialog(
+    node: TimeNode,
+    error: EntryTimeError?,
+    callbacks: TagDetailCallbacks,
+) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    var date by remember(node.key) { mutableStateOf(node.time.toLocalDate()) }
+    var isPickingDate by remember { mutableStateOf(false) }
+    val timeState = rememberTimePickerState(
+        initialHour = node.time.hour,
+        initialMinute = node.time.minute,
+        // The device's own 12h/24h preference, as everywhere else in the app.
+        is24Hour = DateFormat.is24HourFormat(context),
+    )
+
+    AlertDialog(
+        onDismissRequest = callbacks.onDismissEditEntry,
+        icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+        title = { Text(stringResource(R.string.edit_entry_dialog_title)) },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { isPickingDate = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = stringResource(R.string.edit_entry_pick_date),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
+                            .withLocale(locale)
+                            .format(date),
+                    )
+                }
+                TimeInput(state = timeState)
+                if (error != null) {
+                    Text(
+                        text = stringResource(
+                            when (error) {
+                                EntryTimeError.IN_FUTURE -> R.string.edit_entry_error_future
+                            },
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { callbacks.onConfirmEditEntry(date, timeState.hour, timeState.minute) },
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = callbacks.onDismissEditEntry) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+
+    if (isPickingDate) {
+        // The date picker speaks UTC midnights, whatever the device's zone.
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = UpToToday,
+        )
+        DatePickerDialog(
+            onDismissRequest = { isPickingDate = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        }
+                        isPickingDate = false
+                    },
+                ) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isPickingDate = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+/** Days up to today: nothing logged can have happened later. */
+@OptIn(ExperimentalMaterial3Api::class)
+private object UpToToday : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+        !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+            .isAfter(LocalDate.now())
+
+    override fun isSelectableYear(year: Int): Boolean = year <= LocalDate.now().year
+}
+
+/** The confirm button of a dialog that loses history: coloured as a warning. */
+@Composable
+internal fun destructiveButtonColors() =
+    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
 
 /** One node, plus where it sits in the tree. */
 private data class VisibleRow(val node: EntryNode, val depth: Int)
@@ -349,10 +500,10 @@ private fun TreeRow(
                 .fillMaxWidth()
                 .then(
                     if (entry != null) {
-                        // The short tap is left free on purpose: editing a
-                        // timestamp is what will claim it.
+                        // A tap changes when the entry happened; a long press
+                        // offers that and deleting it.
                         Modifier.combinedClickable(
-                            onClick = {},
+                            onClick = { callbacks.onEditEntryClick(entry) },
                             onLongClick = {
                                 // Same tick the cloud gives: the menu is opening.
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -367,6 +518,14 @@ private fun TreeRow(
                                 callbacks.onBranchLongClick(branch)
                             },
                         )
+                    } else {
+                        Modifier
+                    },
+                )
+                // Months sit on a faint band, so a long history reads as blocks.
+                .then(
+                    if (row.node is MonthNode) {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
                     } else {
                         Modifier
                     },
@@ -388,7 +547,7 @@ private fun TreeRow(
             Text(
                 text = row.node.label(),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
+                style = row.node.textStyle(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -405,7 +564,13 @@ private fun TreeRow(
         if (entry != null) {
             DropdownMenu(expanded = isMenuOpen, onDismissRequest = callbacks.onDismissEntryMenu) {
                 DropdownMenuItem(
+                    text = { Text(stringResource(R.string.entry_menu_edit_time)) },
+                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    onClick = { callbacks.onEditEntryClick(entry) },
+                )
+                DropdownMenuItem(
                     text = { Text(stringResource(R.string.entry_menu_delete)) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                     onClick = { callbacks.onDeleteEntryClick(entry) },
                 )
             }
@@ -418,6 +583,7 @@ private fun TreeRow(
                     // The count is in the label, so the menu itself says how
                     // much is about to go before the dialog repeats it.
                     text = { Text(pluralStringResource(R.plurals.delete_entries_action, count, count)) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                     onClick = { callbacks.onDeleteBranchClick(branch) },
                 )
             }
@@ -465,6 +631,17 @@ private fun EntryNode.label(): String {
     }
 }
 
+/**
+ * Each level of the tree has its own weight, so the eye finds months, days and
+ * entries without counting indents. Times use tabular figures, so they align.
+ */
+@Composable
+private fun EntryNode.textStyle(): TextStyle = when (this) {
+    is MonthNode -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    is DayNode -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+    is TimeNode -> MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum")
+}
+
 @Composable
 private fun dateFormatter(patternRes: Int, locale: Locale): DateTimeFormatter =
     DateTimeFormatter.ofPattern(stringResource(patternRes), locale)
@@ -501,7 +678,9 @@ private fun TagDetailContentPreview() {
                 months = entries.groupIntoMonths(ZoneOffset.UTC),
                 expandedKeys = setOf("2026-08"),
             ),
-            callbacks = TagDetailCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+            callbacks = TagDetailCallbacks(
+                {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {},
+            ),
         )
     }
 }

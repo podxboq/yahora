@@ -93,8 +93,9 @@ Two conventions worth following rather than reinventing:
   `System.currentTimeMillis()` directly inside a repository or ViewModel. The
   time **zone** is injected for the same reason (`TagDetailViewModel(…, zone)`):
   grouping entries by month and day is a calendar question, not a UTC one.
-- **Navigation is a single saved tag id** in `YahoraApp`, not a library. Two
-  destinations — the cloud and one tag's detail — are the whole back stack.
+- **Navigation is a single saved destination** in `YahoraApp`, not a library.
+  Three destinations — the cloud, one tag's detail and the statistics — each
+  one step from home, are the whole back stack.
 
 Schema changes need a `Migration` in `YahoraDatabase` plus a test; copy the SQL
 verbatim from the exported schema under `app/schemas`, which is what Room
@@ -126,8 +127,8 @@ These are easy to get wrong; the spec is deliberate about each one.
 
 - **Short tap** on a chip creates an `Entry` with the current timestamp
   immediately — no intermediate screen, no confirmation dialog. It fires a
-  haptic tick: nothing moves on screen, so that tick is the only confirmation
-  a user gets without looking.
+  haptic tick, and the chip gives under the finger and flashes as the entry is
+  recorded: the tick confirms without looking, the flash at a glance.
 - **A tap is taken back from its own snackbar**, which offers "undo" for as long
   as it is up. Deliberately not a double tap: two taps must keep logging two
   entries, and asking Compose to tell a double tap from a single one delays
@@ -139,6 +140,11 @@ These are easy to get wrong; the spec is deliberate about each one.
 - Favorites are marked with a **star**, never by color alone, so the highlight
   survives color blindness and greyscale. The icon carries a content
   description.
+- **Search** narrows the cloud to the tags whose name holds what was typed,
+  ignoring case and accents (`TagName.matches`: "arbol" finds "Árbol"). It is
+  opened from the bottom bar and filters the alphabetical list in place, so
+  order, star and gestures stay what they always are. Closing it — or Back —
+  forgets the query.
 - The cloud uses a flowing layout where **each chip is as wide as its name**.
   The spec's "uniform size" refers to typography — every tag uses the same font
   size and weight, with no per-tag styling — not to a uniform chip width.
@@ -178,30 +184,34 @@ These are easy to get wrong; the spec is deliberate about each one.
   a tag (only possible when empty) does **not** — no history is lost. The entry
   is reached by **long pressing its row** in the tree, the same gesture that
   opens a chip's menu; a swipe would promise an immediacy the mandatory
-  confirmation then takes back. The short tap on an entry does nothing.
-- **Entry timestamps are not editable.** This is a decision, not a gap. What the
-  app measures is *how many times* something happened; the timestamp is how
-  those occurrences are grouped and ordered, not a figure the user is meant to
-  curate. An editor would be the shortest path to rewriting the record, and it
-  would buy accuracy in a dimension that is not the point. Do not add editing
-  back without the owner asking for it.
-- **Deleting an entry is for slips of the finger** — a chip tapped twice, the
-  chip next to the intended one — and those are noticed within seconds. So the
-  action is offered for `DELETE_WINDOW` after the entry was logged and then
-  withdrawn: a long press on an older entry opens nothing, and a snackbar says
-  why, since silence reads as a broken app. The snackbar's undo
-  covers the first few seconds; this covers noticing on the way to pocketing the
-  phone. Because entries are never edited, `timestamp` is also the moment of
-  creation, so the window needs no extra column to measure from.
+  confirmation then takes back.
+- **Any entry can be deleted, however old.** The earlier five-minute window
+  was lifted on purpose: the log is the user's, and the confirmation dialog is
+  the safeguard, not a clock. The snackbar's undo still covers the first
+  seconds after a tap without any dialog at all.
+- **An entry's time can be changed** — for an occurrence logged late, or on the
+  wrong day. A **short tap** on an entry opens the editor, and its long-press
+  menu offers the same as "Change time"; the editor picks a date (never past
+  today) and a time to the minute. The entry keeps its id and its tag. A new
+  minute starts at second zero, but confirming the minute the entry already
+  had keeps its seconds, so opening and saving never rounds a time. A moment
+  in the future is refused by the repository (`ChangeTimeResult.InFuture`)
+  and the editor stays open saying why. Because timestamps can now move,
+  `timestamp` is *when it happened*, not when it was recorded — nothing may
+  rely on it as a creation time.
 
 ## Animation criteria
 
 Animation must be subtle and always serve a clear purpose — state feedback, or
 orienting the user through a transition — never decoration for its own sake.
 
-- Immediate feedback when a tag chip is tapped (a slight scale or color change
-  as the entry is recorded, for instance).
+- Immediate feedback when a tag chip is tapped: it scales down slightly under
+  the finger (less in the list view, where a full-width row would visibly
+  travel) and flashes `primaryContainer` as the entry is recorded.
 - Smooth transitions as a tag's context menu opens and closes.
+- Screens slide in over the cloud and back out the way they came, mirrored in
+  right-to-left locales; the tree's rows move and fade as branches open; the
+  search field expands into place.
 - Use Jetpack Compose's own animation APIs exclusively: `AnimatedVisibility`,
   `animateFloatAsState`, and `SharedTransitionLayout` for transitions between
   screens.
@@ -262,6 +272,10 @@ instrumented tests for what genuinely needs a device.
 - Out of scope for this phase: data export (CSV), nested categories, extra
   fields on `Entry`. Keep the schema such that export can be added later
   without a migration.
+- **Colours.** On Android 12+ the app follows Material You. Elsewhere it uses
+  its own scheme in `ui/theme/Theme.kt`, derived from the launcher icon's navy
+  and steel blue so the app and its icon read as one. Keep text pairs above
+  4.5:1 when touching it — the three views exist for poor eyesight.
 - App icon: adaptive icon with separate background/foreground layers, plus a
   monochrome variant for Material You themed icons. The drawing is a tally of
   five — three uprights and two diagonals — with the app's initial picked out

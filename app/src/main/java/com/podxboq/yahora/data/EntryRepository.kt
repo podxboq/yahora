@@ -29,6 +29,17 @@ sealed interface LogEntryResult {
     data object TagNotFound : LogEntryResult
 }
 
+/** Outcome of moving an entry to another moment. */
+sealed interface ChangeTimeResult {
+    data object Changed : ChangeTimeResult
+
+    /** Nothing can have happened later than now, so the entry stays where it was. */
+    data object InFuture : ChangeTimeResult
+
+    /** The entry was deleted while its time was being edited. */
+    data object EntryNotFound : ChangeTimeResult
+}
+
 /**
  * @param now the clock, injectable so tests can pin the timestamp instead of
  * asserting against wall time.
@@ -66,4 +77,17 @@ class EntryRepository(
      * the dialog was open is not swept away with them.
      */
     suspend fun deleteEntries(entries: List<Entry>): Int = entryDao.delete(entries)
+
+    /**
+     * Moves an entry to [timestamp] — for an occurrence logged late, or on the
+     * wrong day. It keeps its id and its tag; only when it happened changes.
+     */
+    suspend fun changeTimestamp(id: Long, timestamp: Long): ChangeTimeResult {
+        if (timestamp > now()) return ChangeTimeResult.InFuture
+        return if (entryDao.updateTimestamp(id, timestamp) > 0) {
+            ChangeTimeResult.Changed
+        } else {
+            ChangeTimeResult.EntryNotFound
+        }
+    }
 }

@@ -14,6 +14,10 @@
     <string name="favorite_tag">Favorite</string>
 
     <string name="add_tag">Add tag</string>
+    <!-- Search on the tag cloud. %1$s is what was typed. -->
+    <string name="search_tags">Search tags</string>
+    <string name="search_close">Close search</string>
+    <string name="search_no_match">No tag matches “%1$s”</string>
     <string name="add_tag_dialog_title">New tag</string>
     <string name="tag_name_label">Name</string>
     <string name="tag_name_error_blank">Enter a name</string>
@@ -97,6 +101,13 @@
     <string name="action_back">Back</string>
     <string name="tag_detail_empty">No entries yet</string>
     <string name="entry_menu_delete">Delete</string>
+    <string name="entry_menu_edit_time">Change time</string>
+    <string name="edit_entry_dialog_title">Change time</string>
+    <!-- Read by screen readers on the button that opens the calendar. -->
+    <string name="edit_entry_pick_date">Pick a date</string>
+    <string name="edit_entry_error_future">An entry cannot be in the future</string>
+    <string name="action_save">Save</string>
+    <string name="action_ok">OK</string>
     <string name="delete_entry_dialog_title">Delete this entry?</string>
     <!-- %1$s is the time the entry was logged at. -->
     <string name="delete_entry_dialog_text">It was logged at %1$s. This cannot be undone.</string>
@@ -144,10 +155,5 @@
     <plurals name="entry_count">
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>
-    </plurals>
-    <!-- Said on a long press too late to delete that entry. -->
-    <plurals name="delete_window_closed">
-        <item quantity="one">An entry can only be deleted during the %d minute after it is logged</item>
-        <item quantity="other">An entry can only be deleted during the %d minutes after it is logged</item>
     </plurals>
 </resources>

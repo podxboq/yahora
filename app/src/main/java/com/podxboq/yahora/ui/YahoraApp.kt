@@ -22,6 +22,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.podxboq.yahora.data.BackupRepository
 import com.podxboq.yahora.data.EntryRepository
@@ -83,14 +86,27 @@ fun YahoraApp(
     val goHome = { destination = Destination.Cloud }
 
     BackHandler(enabled = destination != Destination.Cloud, onBack = goHome)
+    // "Forward" is towards the reading direction's end: right in English,
+    // left in Arabic or Hebrew.
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
 
     AnimatedContent(
         targetState = destination,
-        // Screens slide in over the cloud and back out again, so the
-        // hierarchy stays legible instead of the screen simply swapping.
+        // Screens slide in over the cloud and back out the way they came,
+        // while the cloud eases aside a little underneath: the hierarchy stays
+        // legible instead of the screen simply swapping.
         transitionSpec = {
-            val direction = if (targetState != Destination.Cloud) 1 else -1
-            slideInHorizontally { width -> direction * width } + fadeIn() togetherWith fadeOut()
+            val opening = targetState != Destination.Cloud
+            val transform = if (opening) {
+                (slideInHorizontally { width -> forward * width } + fadeIn()) togetherWith
+                    (slideOutHorizontally { width -> -forward * width / 4 } + fadeOut())
+            } else {
+                (slideInHorizontally { width -> -forward * width / 4 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { width -> forward * width } + fadeOut())
+            }
+            // The screen on top stays on top, whichever way it is moving.
+            transform.targetContentZIndex = if (opening) 1f else -1f
+            transform
         },
         label = "destination",
         modifier = modifier,

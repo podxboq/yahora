@@ -100,4 +100,44 @@ class EntryRepositoryTest {
 
         assertEquals(LogEntryResult.TagNotFound, result)
     }
+
+    @Test
+    fun `an entry's time can be moved into the past`() = runTest {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        val logged = repository.logEntry(tagId) as LogEntryResult.Logged
+        val earlier = now - 3 * 60 * 60 * 1000L
+
+        val result = repository.changeTimestamp(logged.entryId, earlier)
+
+        assertEquals(ChangeTimeResult.Changed, result)
+        val entry = repository.observeEntriesForTag(tagId).first().single()
+        // Same entry, same tag: only when it happened moves.
+        assertEquals(logged.entryId, entry.id)
+        assertEquals(earlier, entry.timestamp)
+    }
+
+    @Test
+    fun `an entry's time can be moved right up to now`() = runTest {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        val logged = repository.logEntry(tagId) as LogEntryResult.Logged
+        now += 60_000
+
+        assertEquals(ChangeTimeResult.Changed, repository.changeTimestamp(logged.entryId, now))
+    }
+
+    @Test
+    fun `an entry cannot be moved into the future`() = runTest {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        val logged = repository.logEntry(tagId) as LogEntryResult.Logged
+
+        val result = repository.changeTimestamp(logged.entryId, now + 1)
+
+        assertEquals(ChangeTimeResult.InFuture, result)
+        assertEquals(now, repository.observeEntriesForTag(tagId).first().single().timestamp)
+    }
+
+    @Test
+    fun `changing the time of an entry that is gone reports it`() = runTest {
+        assertEquals(ChangeTimeResult.EntryNotFound, repository.changeTimestamp(404, now))
+    }
 }

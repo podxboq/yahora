@@ -76,7 +76,20 @@ data class TagCloudUiState(
     val pendingRestore: Backup? = null,
     /** The tag whose colour is being picked, if any. */
     val colouringTag: Tag? = null,
+    /** What the search field holds while it is open; null when it is closed. */
+    val searchQuery: String? = null,
 ) {
+    /**
+     * The tags the cloud draws: all of them, or those the search finds. Filtered
+     * from [tags], so the order stays alphabetical and favorites never climb.
+     */
+    val visibleTags: List<Tag>
+        get() = if (searchQuery.isNullOrBlank()) {
+            tags
+        } else {
+            tags.filter { TagName.matches(it.name, searchQuery) }
+        }
+
     val renamingTagId: Long? get() = renamingTag?.id
 
     /**
@@ -175,9 +188,9 @@ class TagCloudViewModel(
     }
 
     /**
-     * Takes back a tap, while its announcement is still on screen. Past that
-     * window an entry is edited or deleted from the tag's own history, where
-     * removing one does ask for confirmation.
+     * Takes back a tap, while its announcement is still on screen. Later on, an
+     * entry is moved or deleted from the tag's own history, where removing one
+     * does ask for confirmation.
      */
     fun onUndoEntry(entryId: Long) {
         viewModelScope.launch { entryRepository.deleteEntry(entryId) }
@@ -273,6 +286,23 @@ class TagCloudViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Opens the search field, empty: until something is typed, every tag shows.
+     * Asking again while it is open keeps what was typed.
+     */
+    fun onSearchClick() {
+        _uiState.update { it.copy(searchQuery = it.searchQuery ?: "") }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    /** Closes the search and forgets it, so the whole cloud is back. */
+    fun onCloseSearch() {
+        _uiState.update { it.copy(searchQuery = null) }
     }
 
     fun onAddTagClick() {

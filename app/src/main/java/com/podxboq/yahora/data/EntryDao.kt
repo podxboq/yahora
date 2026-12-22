@@ -51,6 +51,10 @@ interface EntryDao {
     @Insert
     suspend fun insert(entry: Entry): Long
 
+    /** Moves one entry to another moment, and says whether it was still there. */
+    @Query("UPDATE entries SET timestamp = :timestamp WHERE id = :id")
+    suspend fun updateTimestamp(id: Long, timestamp: Long): Int
+
     /** Deletes one entry. Nothing happens if it is already gone. */
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun deleteById(id: Long)

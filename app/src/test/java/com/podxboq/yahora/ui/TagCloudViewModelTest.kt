@@ -655,6 +655,59 @@ class TagCloudViewModelTest {
         assertTrue(viewModel.suggestedBackupFileName().matches(Regex("yahora-2023-11-1[45]\\.json")))
     }
 
+    @Test
+    fun `searching narrows the cloud and keeps it alphabetical`() = runTest(dispatcher) {
+        addTag("Tea")
+        addTag("Coffee")
+        val cocoa = addTag("Cocoa")
+        addTag("Water")
+        viewModel.onToggleFavorite(cocoa)
+        advanceUntilIdle()
+
+        viewModel.onSearchClick()
+        viewModel.onSearchQueryChange("co")
+
+        assertEquals(
+            listOf("Cocoa", "Coffee"),
+            viewModel.uiState.value.visibleTags.map { it.name },
+        )
+    }
+
+    @Test
+    fun `an open search with nothing typed shows every tag`() = runTest(dispatcher) {
+        addTag("Tea")
+        addTag("Coffee")
+
+        viewModel.onSearchClick()
+
+        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertEquals(listOf("Coffee", "Tea"), viewModel.uiState.value.visibleTags.map { it.name })
+    }
+
+    @Test
+    fun `closing the search shows every tag again`() = runTest(dispatcher) {
+        addTag("Tea")
+        addTag("Coffee")
+        viewModel.onSearchClick()
+        viewModel.onSearchQueryChange("tea")
+
+        viewModel.onCloseSearch()
+
+        assertNull(viewModel.uiState.value.searchQuery)
+        assertEquals(listOf("Coffee", "Tea"), viewModel.uiState.value.visibleTags.map { it.name })
+    }
+
+    @Test
+    fun `a tag added while searching shows up if it matches`() = runTest(dispatcher) {
+        addTag("Coffee")
+        viewModel.onSearchClick()
+        viewModel.onSearchQueryChange("co")
+
+        addTag("Cocoa")
+
+        assertEquals(listOf("Cocoa", "Coffee"), viewModel.uiState.value.visibleTags.map { it.name })
+    }
+
     private val files = InMemoryBackupFiles()
 
     private fun backupRepository() =

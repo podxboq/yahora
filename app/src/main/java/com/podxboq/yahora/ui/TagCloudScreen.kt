@@ -21,9 +21,22 @@ import android.content.Context
 import android.os.Build
 import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,11 +55,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +82,7 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SegmentedButton
@@ -77,10 +96,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -98,6 +122,7 @@ import com.podxboq.yahora.data.TagName
 import com.podxboq.yahora.data.TagView
 import com.podxboq.yahora.ui.theme.YahoraTheme
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import java.util.Date
 
 /**
@@ -128,6 +153,9 @@ data class TagCloudCallbacks(
     val onRestoreClick: () -> Unit,
     val onConfirmRestore: () -> Unit,
     val onDismissRestoreDialog: () -> Unit,
+    val onSearchClick: () -> Unit,
+    val onSearchQueryChange: (String) -> Unit,
+    val onCloseSearch: () -> Unit,
 )
 
 @Composable
@@ -150,6 +178,9 @@ fun TagCloudScreen(
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(viewModel::onRestoreFrom) }
+
+    // Back closes an open search before it would leave the app.
+    BackHandler(enabled = state.searchQuery != null, onBack = viewModel::onCloseSearch)
 
     LaunchedEffect(viewModel) {
         // collectLatest, so a second tap replaces the first announcement instead
@@ -201,6 +232,9 @@ fun TagCloudScreen(
             onRestoreClick = { restoreLauncher.launch(RESTORE_MIME_TYPES) },
             onConfirmRestore = viewModel::onConfirmRestore,
             onDismissRestoreDialog = viewModel::onDismissRestoreDialog,
+            onSearchClick = viewModel::onSearchClick,
+            onSearchQueryChange = viewModel::onSearchQueryChange,
+            onCloseSearch = viewModel::onCloseSearch,
         ),
         modifier = modifier,
     )
@@ -269,26 +303,42 @@ fun TagCloudContent(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = { CloudActionBar(callbacks) },
     ) { innerPadding ->
-        if (state.tags.isEmpty()) {
-            EmptyTagCloud(modifier = Modifier.padding(innerPadding))
-        } else {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(state.tagView.rowSpacing),
+        Column(Modifier.padding(innerPadding)) {
+            AnimatedVisibility(
+                visible = state.searchQuery != null,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
             ) {
-                state.tags.forEach { tag ->
-                    TagChip(
-                        tag = tag,
-                        view = state.tagView,
-                        isMenuOpen = state.menuTagId == tag.id,
-                        hasEntries = state.hasEntries(tag.id),
-                        callbacks = callbacks,
-                    )
+                SearchField(
+                    query = state.searchQuery.orEmpty(),
+                    onQueryChange = callbacks.onSearchQueryChange,
+                    onClose = callbacks.onCloseSearch,
+                )
+            }
+
+            val tags = state.visibleTags
+            when {
+                state.tags.isEmpty() -> EmptyTagCloud()
+
+                tags.isEmpty() -> NoSearchMatch(query = state.searchQuery.orEmpty().trim())
+
+                else -> FlowRow(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(state.tagView.rowSpacing),
+                ) {
+                    tags.forEach { tag ->
+                        TagChip(
+                            tag = tag,
+                            view = state.tagView,
+                            isMenuOpen = state.menuTagId == tag.id,
+                            hasEntries = state.hasEntries(tag.id),
+                            callbacks = callbacks,
+                        )
+                    }
                 }
             }
         }
@@ -354,6 +404,23 @@ private fun TagChip(
     callbacks: TagCloudCallbacks,
 ) {
     val hostView = LocalView.current
+    val scope = rememberCoroutineScope()
+
+    // Feedback for the tap, the only one besides the haptic tick: the chip
+    // gives under the finger, and flashes as the entry is recorded. A full-width
+    // row gives less, or its far edge would visibly travel.
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    val pressedScale = if (view == TagView.LIST) 0.98f else 0.93f
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "chipScale",
+    )
+    val flash = remember { Animatable(0f) }
 
     val width = if (view == TagView.LIST) Modifier.fillMaxWidth() else Modifier
 
@@ -363,13 +430,17 @@ private fun TagChip(
             isFavorite = tag.isFavorite,
             color = tag.color?.let(::Color),
             view = view,
+            highlight = flash.value,
             modifier = width
+                .scale(scale)
                 .combinedClickable(
+                    interactionSource = interaction,
+                    indication = ripple(),
                     role = Role.Button,
                     onClick = {
-                        // The tap is the whole interaction and nothing moves on
-                        // screen, so a haptic tick is the confirmation you get
-                        // without having to look.
+                        // The tap is the whole interaction, so it confirms
+                        // itself twice: a haptic tick for whoever is not
+                        // looking, and the chip's flash for whoever is.
                         hostView.performHapticFeedback(
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                 HapticFeedbackConstants.CONFIRM
@@ -378,6 +449,10 @@ private fun TagChip(
                             },
                         )
                         callbacks.onTagClick(tag)
+                        scope.launch {
+                            flash.snapTo(1f)
+                            flash.animateTo(0f, tween(durationMillis = 450))
+                        }
                     },
                     onLongClick = {
                         hostView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -458,8 +533,11 @@ fun TagChipFace(
     color: Color?,
     view: TagView,
     modifier: Modifier = Modifier,
+    /** How far the chip is lit up by a tap that just logged it, from 0 to 1. */
+    highlight: Float = 0f,
 ) {
     val shape = MaterialTheme.shapes.small
+    val surface = MaterialTheme.colorScheme.surfaceContainerLow
 
     Box(modifier = modifier) {
         if (color != null) {
@@ -475,8 +553,8 @@ fun TagChipFace(
                 .padding(start = if (color != null) ChipPaddingStart else 0.dp)
                 .heightIn(min = view.chipHeight),
             shape = shape,
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = lerp(surface, MaterialTheme.colorScheme.primaryContainer, highlight),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, color ?: MaterialTheme.colorScheme.outline),
         ) {
             Row(
@@ -537,12 +615,28 @@ private val ChipPaddingStart = 12.dp
 @Composable
 private fun CloudActionBar(callbacks: TagCloudCallbacks) {
     BottomAppBar {
+        IconButton(
+            onClick = callbacks.onSearchClick,
+            modifier = Modifier.padding(start = 4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = stringResource(R.string.search_tags),
+            )
+        }
         Button(
             onClick = callbacks.onAddTagClick,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp)
+                .heightIn(min = 48.dp),
         ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.add_tag))
         }
     }
@@ -655,6 +749,7 @@ private fun RestoreDialog(backup: Backup, onConfirm: () -> Unit, onDismiss: () -
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
         title = { Text(stringResource(R.string.restore_dialog_title)) },
         text = {
             Text(
@@ -668,7 +763,10 @@ private fun RestoreDialog(backup: Backup, onConfirm: () -> Unit, onDismiss: () -
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_restore)) }
+            // It replaces the whole log: coloured as the warning it is.
+            TextButton(onClick = onConfirm, colors = destructiveButtonColors()) {
+                Text(stringResource(R.string.action_restore))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
@@ -685,6 +783,14 @@ private fun EmptyTagCloud(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        // The monochrome launcher layer: the app's Y, drawn to take a flat tint.
+        Icon(
+            painter = painterResource(R.drawable.ic_launcher_monochrome),
+            contentDescription = null,
+            modifier = Modifier.size(120.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.tag_cloud_empty),
             style = MaterialTheme.typography.titleMedium,
@@ -693,6 +799,54 @@ private fun EmptyTagCloud(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.tag_cloud_empty_hint),
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * The search field above the cloud. It takes the focus as it opens, since
+ * opening it is asking to type.
+ */
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .focusRequester(focusRequester),
+        placeholder = { Text(stringResource(R.string.search_tags)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = onClose) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.search_close),
+                )
+            }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+    )
+}
+
+@Composable
+private fun NoSearchMatch(query: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.search_no_match, query),
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -770,7 +924,7 @@ private fun TagCloudContentPreview() {
             ),
             callbacks = TagCloudCallbacks(
                 {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                {}, {}, {}, {}, {}, {},
+                {}, {}, {}, {}, {}, {}, {}, {}, {},
             ),
         )
     }

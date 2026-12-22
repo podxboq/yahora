@@ -170,82 +170,122 @@ class TagDetailViewModelTest {
     }
 
     @Test
-    fun `long pressing an entry past the window opens nothing`() = runTest(dispatcher) {
+    fun `long pressing an entry of any age opens its menu`() = runTest(dispatcher) {
         val tagId = database.tagDao().insert(Tag(name = "Coffee"))
         logEntries(tagId, "2026-08-14T09:15:30")
         val viewModel = viewModelFor(tagId)
         advanceUntilIdle()
         val entry = viewModel.uiState.value.months.single().days.single().times.single()
 
-        now = at("2026-08-14T09:20:31")
-
-        // Deleting is for slips of the finger, which are noticed at once. Past
-        // the window there is nothing on offer, so no menu opens.
-        viewModel.onEntryLongClick(entry)
-
-        assertNull(viewModel.uiState.value.menuEntryId)
-    }
-
-    @Test
-    fun `long pressing an entry past the window says why nothing opens`() = runTest(dispatcher) {
-        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
-        logEntries(tagId, "2026-08-14T09:15:30")
-        val viewModel = viewModelFor(tagId)
-        advanceUntilIdle()
-        val entry = viewModel.uiState.value.months.single().days.single().times.single()
-
-        now = at("2026-08-14T09:20:31")
-        viewModel.onEntryLongClick(entry)
-
-        assertEquals(TagDetailMessage.DeleteWindowClosed, viewModel.messages.first())
-    }
-
-    @Test
-    fun `confirming a deletion too late says why nothing was deleted`() = runTest(dispatcher) {
-        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
-        logEntries(tagId, "2026-08-14T09:15:30")
-        val viewModel = viewModelFor(tagId)
-        advanceUntilIdle()
-        val entry = viewModel.uiState.value.months.single().days.single().times.single()
-        viewModel.onDeleteEntryClick(entry)
-
-        now = at("2026-08-14T09:20:31")
-        viewModel.onConfirmDeleteEntry()
-
-        assertEquals(TagDetailMessage.DeleteWindowClosed, viewModel.messages.first())
-    }
-
-    @Test
-    fun `the window is open right up to its edge`() = runTest(dispatcher) {
-        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
-        logEntries(tagId, "2026-08-14T09:15:30")
-        val viewModel = viewModelFor(tagId)
-        advanceUntilIdle()
-        val entry = viewModel.uiState.value.months.single().days.single().times.single()
-
-        now = at("2026-08-14T09:20:30")
-
+        // A year on: deleting is no longer limited to the minutes after a tap.
+        now = at("2027-08-14T09:15:30")
         viewModel.onEntryLongClick(entry)
 
         assertEquals(entry.entry.id, viewModel.uiState.value.menuEntryId)
     }
 
     @Test
-    fun `an entry that ages out while the dialog is up is not deleted`() = runTest(dispatcher) {
+    fun `an old entry can be deleted once confirmed`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30", "2026-08-14T10:00:00")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val oldest = viewModel.uiState.value.months.single().days.single().times.last()
+
+        now = at("2027-08-14T09:15:30")
+        viewModel.onDeleteEntryClick(oldest)
+        viewModel.onConfirmDeleteEntry()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.entryPendingDeletion)
+        val remaining = viewModel.uiState.value.months.single().days.single().times
+        assertEquals(listOf("10:00:00"), remaining.map { it.time.toLocalTime().toString() })
+    }
+
+    @Test
+    fun `changing an entry's time opens the editor and closes the menu`() = runTest(dispatcher) {
         val tagId = database.tagDao().insert(Tag(name = "Coffee"))
         logEntries(tagId, "2026-08-14T09:15:30")
         val viewModel = viewModelFor(tagId)
         advanceUntilIdle()
         val entry = viewModel.uiState.value.months.single().days.single().times.single()
-        viewModel.onDeleteEntryClick(entry)
+        viewModel.onEntryLongClick(entry)
 
-        // The confirmation was opened in time but sat there too long.
-        now = at("2026-08-14T09:21:00")
-        viewModel.onConfirmDeleteEntry()
+        viewModel.onEditEntryClick(entry)
+
+        assertEquals(entry, viewModel.uiState.value.entryBeingEdited)
+        assertNull(viewModel.uiState.value.menuEntryId)
+        assertNull(viewModel.uiState.value.editTimeError)
+    }
+
+    @Test
+    fun `confirming a new time moves the entry in the tree`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30")
+        now = at("2026-08-20T12:00:00")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.months.single().days.single().times.single()
+
+        viewModel.onEditEntryClick(entry)
+        viewModel.onConfirmEditEntry(LocalDate.parse("2026-08-12"), hour = 22, minute = 5)
         advanceUntilIdle()
 
-        assertNull(viewModel.uiState.value.entryPendingDeletion)
-        assertEquals(1, database.entryDao().countForTag(tagId))
+        assertNull(viewModel.uiState.value.entryBeingEdited)
+        val moved = viewModel.uiState.value.months.single().days.single().times.single()
+        // A new time is picked to the minute, so its seconds start at zero.
+        assertEquals(LocalDateTime.parse("2026-08-12T22:05:00"), moved.time)
+        assertEquals(entry.entry.id, moved.entry.id)
+    }
+
+    @Test
+    fun `confirming the same date and minute keeps the seconds`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.months.single().days.single().times.single()
+
+        viewModel.onEditEntryClick(entry)
+        viewModel.onConfirmEditEntry(LocalDate.parse("2026-08-14"), hour = 9, minute = 15)
+        advanceUntilIdle()
+
+        val kept = viewModel.uiState.value.months.single().days.single().times.single()
+        assertEquals(LocalDateTime.parse("2026-08-14T09:15:30"), kept.time)
+        assertNull(viewModel.uiState.value.entryBeingEdited)
+    }
+
+    @Test
+    fun `a time in the future is refused and the editor stays open`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.months.single().days.single().times.single()
+
+        viewModel.onEditEntryClick(entry)
+        viewModel.onConfirmEditEntry(LocalDate.parse("2026-08-14"), hour = 9, minute = 30)
+        advanceUntilIdle()
+
+        assertEquals(EntryTimeError.IN_FUTURE, viewModel.uiState.value.editTimeError)
+        assertEquals(entry, viewModel.uiState.value.entryBeingEdited)
+        assertEquals(at("2026-08-14T09:15:30"), database.entryDao().observeForTag(tagId).first().single().timestamp)
+    }
+
+    @Test
+    fun `dismissing the editor keeps the time`() = runTest(dispatcher) {
+        val tagId = database.tagDao().insert(Tag(name = "Coffee"))
+        logEntries(tagId, "2026-08-14T09:15:30")
+        val viewModel = viewModelFor(tagId)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.months.single().days.single().times.single()
+
+        viewModel.onEditEntryClick(entry)
+        viewModel.onDismissEditEntry()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.entryBeingEdited)
+        assertEquals(entry, viewModel.uiState.value.months.single().days.single().times.single())
     }
 
     @Test
@@ -438,13 +478,12 @@ class TagDetailViewModelTest {
     private fun viewModelFor(tagId: Long) = TagDetailViewModel(
         tagId = tagId,
         tagRepository = TagRepository(database.tagDao()),
-        entryRepository = EntryRepository(database.entryDao()),
+        entryRepository = EntryRepository(database.entryDao()) { now },
         // Pinned so grouping never depends on where the test machine sits.
         zone = ZoneOffset.UTC,
-        now = { now },
     )
 
-    /** Moved by the tests to walk past the deletion window. */
+    /** The clock the view model reads; tests move it. */
     private var now = at("2026-08-14T09:15:30")
 
     private fun at(localDateTime: String): Long =

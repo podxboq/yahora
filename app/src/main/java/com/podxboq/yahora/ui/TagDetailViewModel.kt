@@ -20,15 +20,13 @@ package com.podxboq.yahora.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.podxboq.yahora.data.ChangeTimeResult
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.TagRepository
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,10 +47,10 @@ sealed interface DeletionScope {
  */
 data class PendingBulkDeletion(val scope: DeletionScope, val entries: List<Entry>)
 
-/** A one-shot announcement, kept out of the state so it is never replayed. */
-sealed interface TagDetailMessage {
-    /** An entry was asked to go after [TagDetailViewModel.DELETE_WINDOW_MILLIS]. */
-    data object DeleteWindowClosed : TagDetailMessage
+/** Why a new time for an entry was refused. */
+enum class EntryTimeError {
+    /** Nothing can have happened later than now. */
+    IN_FUTURE,
 }
 
 data class TagDetailUiState(
@@ -68,6 +66,10 @@ data class TagDetailUiState(
     val menuBranchKey: String? = null,
     /** The block of history waiting to be confirmed for deletion, if any. */
     val bulkDeletion: PendingBulkDeletion? = null,
+    /** The entry whose time is being changed, if any. */
+    val entryBeingEdited: TimeNode? = null,
+    /** Why the last time picked for [entryBeingEdited] was refused, if it was. */
+    val editTimeError: EntryTimeError? = null,
 ) {
     fun isExpanded(key: String): Boolean = key in expandedKeys
 }
@@ -82,15 +84,11 @@ class TagDetailViewModel(
     tagId: Long,
     tagRepository: TagRepository,
     private val entryRepository: EntryRepository,
-    zone: ZoneId = ZoneId.systemDefault(),
-    private val now: () -> Long = System::currentTimeMillis,
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TagDetailUiState())
     val uiState: StateFlow<TagDetailUiState> = _uiState.asStateFlow()
-
-    private val _messages = Channel<TagDetailMessage>(Channel.BUFFERED)
-    val messages: Flow<TagDetailMessage> = _messages.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -124,30 +122,9 @@ class TagDetailViewModel(
         }
     }
 
-    /**
-     * A long press on an entry offers what can be done to it — which, once the
-     * deletion window has passed, is nothing at all. No menu opens then, but
-     * the reason is said: silence reads as a broken app.
-     */
+    /** A long press on an entry offers what can be done to it, however old it is. */
     fun onEntryLongClick(node: TimeNode) {
-        if (!isDeletable(node)) {
-            explainDeleteWindow()
-            return
-        }
         _uiState.update { it.copy(menuEntryId = node.entry.id) }
-    }
-
-    /**
-     * Deleting is for slips of the finger — a chip tapped twice, or the one next
-     * to the intended one — and those are noticed within seconds. Entries are
-     * never edited, so [Entry.timestamp] is also when the entry was created, and
-     * the window can be measured straight from it.
-     */
-    private fun isDeletable(node: TimeNode): Boolean =
-        now() - node.entry.timestamp <= DELETE_WINDOW_MILLIS
-
-    private fun explainDeleteWindow() {
-        _messages.trySend(TagDetailMessage.DeleteWindowClosed)
     }
 
     fun onDismissEntryMenu() {
@@ -168,25 +145,13 @@ class TagDetailViewModel(
 
     fun onConfirmDeleteEntry() {
         val node = _uiState.value.entryPendingDeletion ?: return
-        // Checked again here: the dialog may have sat open past the window.
-        if (!isDeletable(node)) {
-            onDismissDeleteEntry()
-            explainDeleteWindow()
-            return
-        }
         viewModelScope.launch {
             entryRepository.deleteEntry(node.entry.id)
             _uiState.update { it.copy(entryPendingDeletion = null) }
         }
     }
 
-    /**
-     * A long press on a month or a day offers to delete it whole. Unlike a
-     * single entry, there is no time window: a block is what you clear when a
-     * tag logged more than you ended up caring about, and that is only clear
-     * long afterwards. What it never allows is picking entries one by one out
-     * of the past — a block goes whole, or not at all.
-     */
+    /** A long press on a month or a day offers to delete it whole. */
     fun onBranchLongClick(node: BranchNode) {
         _uiState.update { it.copy(menuBranchKey = node.key) }
     }
@@ -214,6 +179,44 @@ class TagDetailViewModel(
         }
     }
 
+    /** Opens the time editor on an entry, from a tap or from its menu. */
+    fun onEditEntryClick(node: TimeNode) {
+        _uiState.update {
+            it.copy(menuEntryId = null, entryBeingEdited = node, editTimeError = null)
+        }
+    }
+
+    fun onDismissEditEntry() {
+        _uiState.update { it.copy(entryBeingEdited = null, editTimeError = null) }
+    }
+
+    /**
+     * Moves the entry being edited to [date] at [hour]:[minute]. The pickers
+     * stop at the minute, so a new time starts at second zero — but confirming
+     * the minute the entry already had keeps its seconds, rather than quietly
+     * rounding a time nobody meant to change.
+     */
+    fun onConfirmEditEntry(date: LocalDate, hour: Int, minute: Int) {
+        val node = _uiState.value.entryBeingEdited ?: return
+        val old = node.time
+        val unchanged = old.toLocalDate() == date && old.hour == hour && old.minute == minute
+        if (unchanged) {
+            onDismissEditEntry()
+            return
+        }
+        val timestamp = date.atTime(hour, minute)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        viewModelScope.launch {
+            when (entryRepository.changeTimestamp(node.entry.id, timestamp)) {
+                ChangeTimeResult.Changed, ChangeTimeResult.EntryNotFound -> onDismissEditEntry()
+                ChangeTimeResult.InFuture ->
+                    _uiState.update { it.copy(editTimeError = EntryTimeError.IN_FUTURE) }
+            }
+        }
+    }
+
     fun onDismissBulkDeletion() {
         _uiState.update { it.copy(bulkDeletion = null) }
     }
@@ -225,14 +228,6 @@ class TagDetailViewModel(
     }
 
     companion object {
-        /**
-         * How long a single entry stays deletable. Long enough to catch a
-         * mistaken tap on the way to pocketing the phone, short enough that
-         * history cannot be tidied up entry by entry after the fact. Whole
-         * months and days are another matter; see [onBranchLongClick].
-         */
-        const val DELETE_WINDOW_MILLIS = 5 * 60 * 1000L
-
         fun factory(
             tagId: Long,
             tagRepository: TagRepository,

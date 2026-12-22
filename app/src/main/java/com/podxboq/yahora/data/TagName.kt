@@ -17,6 +17,7 @@
  */
 package com.podxboq.yahora.data
 
+import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -52,4 +53,17 @@ object TagName {
         } else {
             name.substring(0, name.offsetByCodePoints(0, MAX_LENGTH))
         }
+
+    /**
+     * Whether a typed search finds [name]: anywhere in it, ignoring case and
+     * accents — "arbol" finds "Árbol", which is how most people type on a
+     * phone keyboard. A blank search finds everything.
+     */
+    fun matches(name: String, query: String): Boolean =
+        searchKey(name).contains(searchKey(query))
+
+    private fun searchKey(text: String): String =
+        Normalizer.normalize(normalize(text), Normalizer.Form.NFD).replace(COMBINING_MARKS, "")
+
+    private val COMBINING_MARKS = Regex("\\p{Mn}+")
 }

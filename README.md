@@ -154,6 +154,13 @@ tool during development. All AI-assisted output is reviewed, tested and approved
 by the maintainer before it is committed. Responsibility for the contents of
 this repository rests with the maintainer.
 
+### Yahora Grid fork
+
+The configurable grid and night mode originated in [Yahora Grid](https://github.com/decitre/yahora),
+an independent fork developed with help from OpenAI Codex. Both features
+were adapted for Yahora to preserve its default layout and alphabetical
+tag order.
+
 ## License
 
 Yahora is free software, licensed under the **GNU General Public License v3.0**.

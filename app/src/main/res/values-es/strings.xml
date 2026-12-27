@@ -116,4 +116,13 @@
         <item quantity="one">Un registro solo se puede borrar durante el %d minuto siguiente a anotarlo</item>
         <item quantity="other">Un registro solo se puede borrar durante los %d minutos siguientes a anotarlo</item>
     </plurals>
+    <string name="grid_settings">Ajustes de pantalla</string>
+    <string name="grid_decrease">Disminuir %1$s</string>
+    <string name="grid_increase">Aumentar %1$s</string>
+    <string name="night_mode">Modo nocturno</string>
+    <string name="grid_mode">Cuadrícula</string>
+    <string name="grid_columns">Columnas</string>
+    <string name="grid_height">Altura (dp)</string>
+    <string name="grid_font">Texto (sp)</string>
+    <string name="grid_gap">Espacio (dp)</string>
 </resources>

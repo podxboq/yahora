@@ -18,6 +18,16 @@
 package com.podxboq.yahora
 
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.podxboq.yahora.ui.GridSettings
+import com.podxboq.yahora.ui.LocalGrid
+import com.podxboq.yahora.ui.LocalEditGrid
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,16 +52,32 @@ class MainActivity : ComponentActivity() {
             database.backupDao(),
             ContentResolverBackupFiles(contentResolver),
         )
-        val tagViewStore = SharedPreferencesTagViewStore(getPreferences(MODE_PRIVATE))
-
+        val preferences = getPreferences(MODE_PRIVATE)
+        val tagViewStore = SharedPreferencesTagViewStore(preferences)
         setContent {
-            YahoraTheme {
-                YahoraApp(
-                    tagRepository = tagRepository,
-                    entryRepository = entryRepository,
-                    backupRepository = backupRepository,
-                    tagViewStore = tagViewStore,
-                )
+            var settings by remember { mutableStateOf(GridSettings.read(preferences)) }
+            val change: (GridSettings) -> Unit = {
+                settings = it
+                it.save(preferences)
+            }
+            LaunchedEffect(settings.night) {
+                if (settings.night) {
+                    val bars = SystemBarStyle.dark(android.graphics.Color.BLACK)
+                    enableEdgeToEdge(bars, bars)
+                } else enableEdgeToEdge()
+            }
+            CompositionLocalProvider(
+                LocalGrid provides settings,
+                LocalEditGrid provides change,
+            ) {
+                YahoraTheme {
+                    YahoraApp(
+                        tagRepository = tagRepository,
+                        entryRepository = entryRepository,
+                        backupRepository = backupRepository,
+                        tagViewStore = tagViewStore,
+                    )
+                }
             }
         }
     }

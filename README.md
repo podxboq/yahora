@@ -26,6 +26,11 @@ The design goal is that recording an event costs one tap and zero attention.
   star without changing their position in the ordering.
 - **Three views** — compact, normal (the default, with chips tall enough to hit
   comfortably) and a list with one tag per row, picked from the top bar.
+- **Optional grid and night mode** — open **More options → Display settings**
+  to switch to a grid with one to four columns. Adjust the minimum button
+  height, text size and spacing. Turn the grid off to return to your previous
+  view. Night mode works independently and uses warm text on a dark background.
+  These preferences stay on the device.
 - **One-tap logging** — a short tap on a tag records the current timestamp
   immediately, with a haptic tick as the confirmation, and offers to undo it
   from its own snackbar.

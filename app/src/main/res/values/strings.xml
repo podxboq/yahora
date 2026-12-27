@@ -150,4 +150,13 @@
         <item quantity="one">An entry can only be deleted during the %d minute after it is logged</item>
         <item quantity="other">An entry can only be deleted during the %d minutes after it is logged</item>
     </plurals>
+    <string name="grid_settings">Display settings</string>
+    <string name="grid_decrease">Decrease %1$s</string>
+    <string name="grid_increase">Increase %1$s</string>
+    <string name="night_mode">Night mode</string>
+    <string name="grid_mode">Button grid</string>
+    <string name="grid_columns">Columns</string>
+    <string name="grid_height">Height (dp)</string>
+    <string name="grid_font">Text (sp)</string>
+    <string name="grid_gap">Spacing (dp)</string>
 </resources>

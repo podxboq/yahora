@@ -17,10 +17,18 @@
  */
 package com.podxboq.yahora.data
 
-class InMemoryTagViewStore(private var view: TagView = TagView.NORMAL) : TagViewStore {
+class InMemoryTagViewStore(private var view: TagView = TagView.TAGS) : TagViewStore {
+    private var blockSettings = BlockSettings()
+
     override fun read(): TagView = view
 
     override fun write(view: TagView) {
         this.view = view
+    }
+
+    override fun readBlockSettings(): BlockSettings = blockSettings
+
+    override fun writeBlockSettings(settings: BlockSettings) {
+        blockSettings = settings
     }
 }

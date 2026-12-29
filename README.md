@@ -24,8 +24,11 @@ The design goal is that recording an event costs one tap and zero attention.
 - **Tag cloud** — chips flowing across the screen, each as wide as its name and
   all sharing one type size, sorted alphabetically. Favorites are marked with a
   star without changing their position in the ordering.
-- **Three views** — compact, normal (the default, with chips tall enough to hit
-  comfortably) and a list with one tag per row, picked from the top bar.
+- **Three views** — tags (the default, small chips as wide as their names),
+  equal blocks in one to four columns, and a list with one tag per row, picked
+  from the top bar. Block height, text size and spacing can be adjusted.
+- **Night mode** — warm text on black and dimmed tag colours, switched from the
+  overflow menu whatever the system theme.
 - **One-tap logging** — a short tap on a tag records the current timestamp
   immediately, with a haptic tick as the confirmation, and offers to undo it
   from its own snackbar.

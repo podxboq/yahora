@@ -25,6 +25,7 @@ import com.podxboq.yahora.data.AddTagResult
 import com.podxboq.yahora.data.Backup
 import com.podxboq.yahora.data.BackupProblem
 import com.podxboq.yahora.data.BackupRepository
+import com.podxboq.yahora.data.BlockSettings
 import com.podxboq.yahora.data.DeleteTagResult
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.LogEntryResult
@@ -55,7 +56,9 @@ enum class TagNameError {
 
 data class TagCloudUiState(
     val tags: List<Tag> = emptyList(),
-    val tagView: TagView = TagView.NORMAL,
+    val tagView: TagView = TagView.TAGS,
+    val blockSettings: BlockSettings = BlockSettings(),
+    val isBlockSettingsVisible: Boolean = false,
     val isAddDialogVisible: Boolean = false,
     val draftName: String = "",
     val nameError: TagNameError? = null,
@@ -120,7 +123,12 @@ class TagCloudViewModel(
     private val tagViewStore: TagViewStore,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TagCloudUiState(tagView = tagViewStore.read()))
+    private val _uiState = MutableStateFlow(
+        TagCloudUiState(
+            tagView = tagViewStore.read(),
+            blockSettings = tagViewStore.readBlockSettings(),
+        ),
+    )
     val uiState: StateFlow<TagCloudUiState> = _uiState.asStateFlow()
 
     private val _messages = Channel<TagCloudMessage>(Channel.BUFFERED)
@@ -143,6 +151,20 @@ class TagCloudViewModel(
     fun onViewSelected(view: TagView) {
         tagViewStore.write(view)
         _uiState.update { it.copy(tagView = view) }
+    }
+
+    fun onBlockSettingsClick() {
+        _uiState.update { it.copy(isBlockSettingsVisible = true) }
+    }
+
+    /** Applies at once, so the blocks behind the dialog show what is being chosen. */
+    fun onBlockSettingsChange(settings: BlockSettings) {
+        tagViewStore.writeBlockSettings(settings)
+        _uiState.update { it.copy(blockSettings = settings) }
+    }
+
+    fun onDismissBlockSettings() {
+        _uiState.update { it.copy(isBlockSettingsVisible = false) }
     }
 
     /**

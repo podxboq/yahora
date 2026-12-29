@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names and addresses shown in "About" and "Contributors": the same in every language. -->
+<resources>
+    <string name="author_name" translatable="false">podxboq</string>
+
+    <string name="fdroid_name" translatable="false">F-Droid</string>
+    <string name="fdroid_url" translatable="false">https://f-droid.org/packages/com.podxboq.yahora/</string>
+    <string name="play_name" translatable="false">Google Play</string>
+    <string name="play_url" translatable="false">https://play.google.com/store/apps/details?id=com.podxboq.yahora</string>
+    <string name="github_name" translatable="false">GitHub</string>
+    <string name="github_url" translatable="false">https://github.com/podxboq/yahora/releases</string>
+    <string name="github_profile_url" translatable="false">https://github.com/%1$s</string>
+
+    <string name="licence_name" translatable="false">GNU General Public License v3.0 or later</string>
+    <string name="licence_url" translatable="false">https://www.gnu.org/licenses/gpl-3.0.html</string>
+
+    <!-- GitHub user names, in alphabetical order. -->
+    <string-array name="contributors" translatable="false">
+        <item>decitre</item>
+        <item>Grazouillis</item>
+        <item>hcarrega</item>
+        <item>licaon-kter</item>
+        <item>sharp-tasting</item>
+        <item>wolftune</item>
+    </string-array>
+</resources>

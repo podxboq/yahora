@@ -6,4 +6,6 @@ La vista normal desaparece: las etiquetas son ahora las fichas pequeñas de la c
 
 El historial se lee mejor y confirmar un borrado sale en color de aviso.
 
+La tecla ✓ del teclado crea la etiqueta.
+
 «Acerca de» da las gracias a quienes han mejorado Yahora.

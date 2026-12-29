@@ -6,4 +6,6 @@ The normal view is gone: tags are now the small chips of the compact view. For s
 
 A tag's history is easier to read, and confirming a deletion is coloured as a warning.
 
+The keyboard's ✓ key now creates the tag.
+
 "About" thanks the people who helped improve Yahora.

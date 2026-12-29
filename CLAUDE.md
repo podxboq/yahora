@@ -187,6 +187,9 @@ These are easy to get wrong; the spec is deliberate about each one.
   itself, so recapitalizing "coffee" to "Coffee" must go through; the duplicate
   check compares ids, not just keys. The renamed tag keeps its id, its favorite
   flag and its entries, and simply takes its new alphabetical place.
+- **The keyboard's done key confirms** both creating and renaming: in landscape
+  the keyboard covers the dialog's buttons. It hides the keyboard as well, so an
+  error under the field is never left behind it.
 - **Viewing entries** opens the tag's own screen: its name as the title and its
   history as a collapsible tree — months, then days, then the entries
   themselves at `HH:mm:ss`. Branches state how many children they hold (a month

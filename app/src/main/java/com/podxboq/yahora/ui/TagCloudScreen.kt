@@ -786,7 +786,7 @@ private fun RestoreDialog(backup: Backup, onConfirm: () -> Unit, onDismiss: () -
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_restore)) }
+            DestructiveButton(stringResource(R.string.action_restore), onClick = onConfirm)
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }

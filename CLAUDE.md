@@ -199,6 +199,12 @@ These are easy to get wrong; the spec is deliberate about each one.
   is reached by **long pressing its row** in the tree, the same gesture that
   opens a chip's menu; a swipe would promise an immediacy the mandatory
   confirmation then takes back. The short tap on an entry does nothing.
+- **Confirming a loss is drawn in the warning colour**, through
+  `DestructiveButton`: deleting an entry or a block of them, and restoring a
+  backup over the log. "Cancel" keeps the ordinary one.
+- **The history tree tells its levels apart** by weight — bold months, medium
+  days, plain entries — and months sit on a faint band, so a long history reads
+  as blocks without counting indents.
 - **Entry timestamps are not editable.** This is a decision, not a gap. What the
   app measures is *how many times* something happened; the timestamp is how
   those occurrences are grouped and ordered, not a figure the user is meant to

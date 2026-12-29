@@ -129,7 +129,7 @@
     </plurals>
 
     <string name="menu_about">Acerca de</string>
-    <string name="menu_contributors">Colaboradores</string>
+    <string name="about_contributors">Colaboradores</string>
     <string name="about_version">Versión %1$s</string>
     <string name="about_description">Un registro de eventos minimalista: un toque en una etiqueta anota cuándo ha ocurrido. Sin red, sin cuentas y sin anuncios.</string>
     <string name="about_authors">Autores</string>

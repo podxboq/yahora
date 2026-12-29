@@ -465,7 +465,7 @@ class TagCloudContentTest {
     }
 
     @Test
-    fun `the overflow menu opens about and the contributors`() {
+    fun `the overflow menu opens about, the contributors among it`() {
         composeRule.setContent {
             TagCloudContent(state = TagCloudUiState(), callbacks = noopCallbacks)
         }
@@ -473,12 +473,13 @@ class TagCloudContentTest {
         composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.onNodeWithText("About").performClick()
         composeRule.onNodeWithText("Author: podxboq").assertIsDisplayed()
+        composeRule.onNodeWithText("Contributors").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Done").performClick()
         composeRule.onNodeWithText("Author: podxboq").assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription("More options").performClick()
-        composeRule.onNodeWithText("Contributors").performClick()
-        composeRule.onNodeWithText("decitre").assertIsDisplayed()
+        composeRule.onNodeWithText("About").assertIsDisplayed()
+        composeRule.onNodeWithText("Contributors").assertDoesNotExist()
     }
 
     @Test

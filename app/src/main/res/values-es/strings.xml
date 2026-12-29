@@ -25,6 +25,8 @@
     <string name="view_block">Vista de bloque</string>
     <string name="view_list">Vista de lista</string>
 
+    <string name="night_mode">Modo nocturno</string>
+
     <string name="block_settings">Ajustes de bloque</string>
     <string name="block_columns">Columnas</string>
     <string name="block_height">Altura (dp)</string>

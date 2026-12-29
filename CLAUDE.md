@@ -157,6 +157,10 @@ These are easy to get wrong; the spec is deliberate about each one.
   that view is showing. Every step applies at once behind the dialog.
 - **A chip is drawn in one place**, `TagChipFace`. What differs between views is
   a `TagChipStyle`, never a second way of drawing it.
+- **Night mode is a check in the overflow menu**, off by default and the same in
+  every view. On, it wins over the system theme and Material You; off, the app
+  follows them. It dims tag colours too, wherever a tag is drawn, which is why
+  that happens in `tagColor` and not in any one screen.
 - **The cloud's actions live in a fixed bottom bar**, never in a floating
   button. A button drawn over the cloud can hide a short chip completely, and
   invites a tap meant for a tag. The bar is a row, leaving room for more actions.

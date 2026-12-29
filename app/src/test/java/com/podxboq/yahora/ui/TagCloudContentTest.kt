@@ -23,6 +23,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.onRoot
@@ -723,6 +725,31 @@ class TagCloudContentTest {
         composeRule.onNodeWithContentDescription("Decrease Spacing (dp)").assertIsNotEnabled()
     }
 
+    @Test
+    fun `night mode is a check in the overflow menu, in every view`() {
+        val asked = mutableListOf<Boolean>()
+        var isNightMode by mutableStateOf(false)
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(),
+                callbacks = noopCallbacks.copy(
+                    onNightModeChange = {
+                        asked += it
+                        isNightMode = it
+                    },
+                ),
+                isNightMode = isNightMode,
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Night mode").assertIsOff().performClick()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Night mode").assertIsOn().performClick()
+
+        assertEquals(listOf(true, false), asked)
+    }
+
     private fun boundsOf(name: String) =
         composeRule.onNodeWithText(name).getUnclippedBoundsInRoot()
 
@@ -760,6 +787,7 @@ class TagCloudContentTest {
         onBlockSettingsClick = {},
         onBlockSettingsChange = {},
         onDismissBlockSettings = {},
+        onNightModeChange = {},
         onAddTagClick = {},
         onDraftNameChange = {},
         onConfirmAddTag = {},

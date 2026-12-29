@@ -25,16 +25,64 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
+private val Ember = Color(0xFFFF937B)
+private val EmberText = Color(0xFFE9A397)
+private val EmberPanel = Color(0xFF211210)
+
+/** Warm text on black, for logging something in the dark without a glare. */
+private val NightColorScheme = darkColorScheme(
+    primary = Ember,
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF5A251D),
+    onPrimaryContainer = EmberText,
+    inversePrimary = Ember,
+    secondary = Ember,
+    onSecondary = Color.Black,
+    secondaryContainer = Color(0xFF51221A),
+    onSecondaryContainer = EmberText,
+    background = Color.Black,
+    onBackground = EmberText,
+    surface = Color.Black,
+    onSurface = EmberText,
+    surfaceVariant = EmberPanel,
+    onSurfaceVariant = EmberText,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFF49241D),
+    inverseOnSurface = EmberText,
+    outline = Color(0xFF99584C),
+    outlineVariant = Color(0xFF61362D),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = EmberPanel,
+    surfaceContainer = EmberPanel,
+    surfaceContainerHigh = EmberPanel,
+    surfaceContainerHighest = EmberPanel,
+)
+
+private val LocalNightMode = staticCompositionLocalOf { false }
+
+/** The colour a tag is drawn in: the user's own, dimmed in night mode. */
+@Composable
+fun tagColor(color: Color): Color =
+    if (LocalNightMode.current) lerp(Color.Black, color, 0.62f) else color
+
+/** Night mode is the user's own switch, and wins over the system's dark theme. */
 @Composable
 fun YahoraTheme(
+    isNightMode: Boolean = false,
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Material You wallpaper colors, available from Android 12 onwards.
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
+        isNightMode -> NightColorScheme
+
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -44,8 +92,10 @@ fun YahoraTheme(
         else -> lightColorScheme()
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content,
-    )
+    CompositionLocalProvider(LocalNightMode provides isNightMode) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content,
+        )
+    }
 }

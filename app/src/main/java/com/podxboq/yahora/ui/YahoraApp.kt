@@ -76,6 +76,8 @@ fun YahoraApp(
     backupRepository: BackupRepository,
     tagViewStore: TagViewStore,
     modifier: Modifier = Modifier,
+    isNightMode: Boolean = false,
+    onNightModeChange: (Boolean) -> Unit = {},
 ) {
     var destination by rememberSaveable(stateSaver = DestinationSaver) {
         mutableStateOf<Destination>(Destination.Cloud)
@@ -107,6 +109,8 @@ fun YahoraApp(
                 ),
                 onOpenTagDetail = { tag -> destination = Destination.TagDetail(tag.id) },
                 onOpenStatistics = { destination = Destination.Statistics },
+                isNightMode = isNightMode,
+                onNightModeChange = onNightModeChange,
             )
 
             is Destination.TagDetail -> TagDetailScreen(

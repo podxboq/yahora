@@ -38,6 +38,9 @@
     <string name="view_block">Block view</string>
     <string name="view_list">List view</string>
 
+    <!-- A check in the overflow menu: warm colours on black. -->
+    <string name="night_mode">Night mode</string>
+
     <!-- The block view's own settings: menu entry and dialog title. -->
     <string name="block_settings">Block settings</string>
     <string name="block_columns">Columns</string>

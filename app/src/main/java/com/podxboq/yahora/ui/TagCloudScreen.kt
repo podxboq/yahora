@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +90,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +109,7 @@ import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagName
 import com.podxboq.yahora.data.TagView
 import com.podxboq.yahora.ui.theme.YahoraTheme
+import com.podxboq.yahora.ui.theme.tagColor
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Date
 
@@ -116,6 +122,7 @@ data class TagCloudCallbacks(
     val onBlockSettingsClick: () -> Unit,
     val onBlockSettingsChange: (BlockSettings) -> Unit,
     val onDismissBlockSettings: () -> Unit,
+    val onNightModeChange: (Boolean) -> Unit,
     val onAddTagClick: () -> Unit,
     val onDraftNameChange: (String) -> Unit,
     val onConfirmAddTag: () -> Unit,
@@ -146,6 +153,8 @@ fun TagCloudScreen(
     onOpenTagDetail: (Tag) -> Unit,
     onOpenStatistics: () -> Unit,
     modifier: Modifier = Modifier,
+    isNightMode: Boolean = false,
+    onNightModeChange: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -185,6 +194,7 @@ fun TagCloudScreen(
             onBlockSettingsClick = viewModel::onBlockSettingsClick,
             onBlockSettingsChange = viewModel::onBlockSettingsChange,
             onDismissBlockSettings = viewModel::onDismissBlockSettings,
+            onNightModeChange = onNightModeChange,
             onAddTagClick = viewModel::onAddTagClick,
             onDraftNameChange = viewModel::onDraftNameChange,
             onConfirmAddTag = viewModel::onConfirmAddTag,
@@ -216,6 +226,7 @@ fun TagCloudScreen(
             onDismissRestoreDialog = viewModel::onDismissRestoreDialog,
         ),
         modifier = modifier,
+        isNightMode = isNightMode,
     )
 }
 
@@ -267,6 +278,7 @@ fun TagCloudContent(
     callbacks: TagCloudCallbacks,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    isNightMode: Boolean = false,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -275,7 +287,7 @@ fun TagCloudContent(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     ViewSwitcher(state.tagView, callbacks.onViewSelected)
-                    OverflowMenu(state.tagView, callbacks)
+                    OverflowMenu(state.tagView, isNightMode, callbacks)
                 },
             )
         },
@@ -507,24 +519,25 @@ fun TagChipFace(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.small
+    val shownColor = color?.let { tagColor(it) }
 
     Box(modifier = modifier) {
-        if (color != null) {
+        if (shownColor != null) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(color, shape),
+                    .background(shownColor, shape),
             )
         }
         Surface(
             modifier = Modifier
                 .then(if (style.fillsWidth) Modifier.fillMaxWidth() else Modifier)
-                .padding(start = if (color != null) ChipPaddingStart else 0.dp)
+                .padding(start = if (shownColor != null) ChipPaddingStart else 0.dp)
                 .heightIn(min = style.minHeight),
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            border = BorderStroke(1.dp, color ?: MaterialTheme.colorScheme.outline),
+            border = BorderStroke(1.dp, shownColor ?: MaterialTheme.colorScheme.outline),
         ) {
             Row(
                 modifier = Modifier.padding(start = ChipPaddingStart, top = 4.dp, end = 12.dp, bottom = 4.dp),
@@ -670,7 +683,7 @@ private val TagView.label: Int
  * cloud is for tapping.
  */
 @Composable
-private fun OverflowMenu(view: TagView, callbacks: TagCloudCallbacks) {
+private fun OverflowMenu(view: TagView, isNightMode: Boolean, callbacks: TagCloudCallbacks) {
     var expanded by remember { mutableStateOf(false) }
 
     Box {
@@ -691,6 +704,19 @@ private fun OverflowMenu(view: TagView, callbacks: TagCloudCallbacks) {
                     },
                 )
             }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.night_mode)) },
+                onClick = {
+                    expanded = false
+                    callbacks.onNightModeChange(!isNightMode)
+                },
+                // The whole row is the check, for touch and screen readers alike.
+                modifier = Modifier.semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(isNightMode)
+                },
+                trailingIcon = { Checkbox(checked = isNightMode, onCheckedChange = null) },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_statistics)) },
                 onClick = {
@@ -850,7 +876,7 @@ private fun TagCloudContentPreview() {
             ),
             callbacks = TagCloudCallbacks(
                 {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                {}, {}, {}, {}, {}, {}, {}, {}, {},
+                {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
             ),
         )
     }

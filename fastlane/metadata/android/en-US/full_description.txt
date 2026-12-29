@@ -15,8 +15,9 @@ bring you back to it.
 * Tag cloud — chips flow across the screen, each as wide as its name and all
   sharing one type size, sorted alphabetically. Favourites are marked with a
   star, which changes the emphasis but never the order.
-* Three views — compact, normal with larger chips, or a list with one tag per
-  row, for tired eyes and unsteady hands.
+* Three views — small chips, large equal blocks in one to four columns, or a
+  list with one tag per row, for tired eyes and unsteady hands.
+* Night mode — warm colours on black, for logging something in the dark.
 * One-tap logging — a short tap records the current timestamp right away, with
   a haptic tick as confirmation, and offers to undo it from its own snackbar.
 * Long press for everything else — rename a tag, mark it as a favourite, or

@@ -293,7 +293,7 @@ fun TagCloudContent(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = { CloudActionBar(callbacks) },
+        bottomBar = { if (!isNightMode) CloudActionBar(callbacks) },
     ) { innerPadding ->
         val chipStyle = state.tagView.chipStyle(state.blockSettings)
 
@@ -699,6 +699,15 @@ private fun OverflowMenu(view: TagView, isNightMode: Boolean, callbacks: TagClou
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (isNightMode) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.add_tag)) },
+                    onClick = {
+                        expanded = false
+                        callbacks.onAddTagClick()
+                    },
+                )
+            }
             // Only the block view has anything to tune, so only there is it offered.
             if (view == TagView.BLOCK) {
                 DropdownMenuItem(

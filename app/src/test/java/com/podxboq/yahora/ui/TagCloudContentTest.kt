@@ -744,6 +744,23 @@ class TagCloudContentTest {
     }
 
     @Test
+    fun `night mode moves add tag from the bottom bar to the overflow menu`() {
+        var requests = 0
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(tagView = TagView.BLOCK),
+                callbacks = noopCallbacks.copy(onAddTagClick = { requests++ }),
+                isNightMode = true,
+            )
+        }
+        composeRule.onNodeWithText("Add tag").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Add tag").performClick()
+        composeRule.onNodeWithText("Add tag").assertDoesNotExist()
+        assertEquals(1, requests)
+    }
+
+    @Test
     fun `night mode is a check in the overflow menu, in every view`() {
         val asked = mutableListOf<Boolean>()
         var isNightMode by mutableStateOf(false)
@@ -762,9 +779,11 @@ class TagCloudContentTest {
 
         composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.onNodeWithText("Night mode").assertIsOff().performClick()
+        composeRule.onNodeWithText("Add tag").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.onNodeWithText("Night mode").assertIsOn().performClick()
 
+        composeRule.onNodeWithText("Add tag").assertExists()
         assertEquals(listOf(true, false), asked)
     }
 

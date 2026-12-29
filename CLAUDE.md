@@ -161,6 +161,11 @@ These are easy to get wrong; the spec is deliberate about each one.
   every view. On, it wins over the system theme and Material You; off, the app
   follows them. It dims tag colours too, wherever a tag is drawn, which is why
   that happens in `tagColor` and not in any one screen.
+- **"About" and "Contributors" close the overflow menu.** Names and links live in
+  `values/credits.xml`, apart from the translatable text. A contributor is
+  someone whose idea, report or code made it into the app or its listing: add
+  their GitHub user name, in alphabetical order, in the change that brings it.
+  Links are handed to the browser, so the app still needs no network permission.
 - **The cloud's actions live in a fixed bottom bar**, never in a floating
   button. A button drawn over the cloud can hide a short chip completely, and
   invites a tap meant for a tag. The bar is a row, leaving room for more actions.

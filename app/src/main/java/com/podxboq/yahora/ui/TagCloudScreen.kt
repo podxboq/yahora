@@ -81,6 +81,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -685,6 +686,12 @@ private val TagView.label: Int
 @Composable
 private fun OverflowMenu(view: TagView, isNightMode: Boolean, callbacks: TagCloudCallbacks) {
     var expanded by remember { mutableStateOf(false) }
+    // Fixed text with nothing to decide, so it never reaches the ViewModel.
+    var isAboutVisible by rememberSaveable { mutableStateOf(false) }
+    var areContributorsVisible by rememberSaveable { mutableStateOf(false) }
+
+    if (isAboutVisible) AboutDialog(onDismiss = { isAboutVisible = false })
+    if (areContributorsVisible) ContributorsDialog(onDismiss = { areContributorsVisible = false })
 
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -736,6 +743,20 @@ private fun OverflowMenu(view: TagView, isNightMode: Boolean, callbacks: TagClou
                 onClick = {
                     expanded = false
                     callbacks.onRestoreClick()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_about)) },
+                onClick = {
+                    expanded = false
+                    isAboutVisible = true
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_contributors)) },
+                onClick = {
+                    expanded = false
+                    areContributorsVisible = true
                 },
             )
         }

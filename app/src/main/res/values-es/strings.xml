@@ -127,4 +127,17 @@
         <item quantity="one">Un registro solo se puede borrar durante el %d minuto siguiente a anotarlo</item>
         <item quantity="other">Un registro solo se puede borrar durante los %d minutos siguientes a anotarlo</item>
     </plurals>
+
+    <string name="menu_about">Acerca de</string>
+    <string name="menu_contributors">Colaboradores</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_description">Un registro de eventos minimalista: un toque en una etiqueta anota cuándo ha ocurrido. Sin red, sin cuentas y sin anuncios.</string>
+    <string name="about_authors">Autores</string>
+    <string name="about_author">Autor: %1$s</string>
+    <string name="about_coauthor">Coautor: %1$s</string>
+    <string name="coauthor_name">Claude, de Anthropic</string>
+    <string name="about_download">Descargar</string>
+    <string name="about_licences">Licencias</string>
+    <string name="about_third_party">Yahora es software libre. Incluye bibliotecas de AndroidX, Jetpack Compose y Kotlin, con la licencia Apache 2.0, y la adaptación para Android de las bibliotecas de OpenJDK, con la GPL v2 y la excepción Classpath.</string>
+    <string name="contributors_thanks">Gracias a quienes, desde GitHub, han mejorado Yahora con sus ideas, avisos o código.</string>
 </resources>

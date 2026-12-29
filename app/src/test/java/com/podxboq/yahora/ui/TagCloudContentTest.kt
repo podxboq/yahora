@@ -465,6 +465,23 @@ class TagCloudContentTest {
     }
 
     @Test
+    fun `the overflow menu opens about and the contributors`() {
+        composeRule.setContent {
+            TagCloudContent(state = TagCloudUiState(), callbacks = noopCallbacks)
+        }
+
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("About").performClick()
+        composeRule.onNodeWithText("Author: podxboq").assertIsDisplayed()
+        composeRule.onNodeWithText("Done").performClick()
+        composeRule.onNodeWithText("Author: podxboq").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Contributors").performClick()
+        composeRule.onNodeWithText("decitre").assertIsDisplayed()
+    }
+
+    @Test
     fun `the restore dialog says what the backup holds before replacing anything`() {
         var confirmed = false
         val backup = Backup(

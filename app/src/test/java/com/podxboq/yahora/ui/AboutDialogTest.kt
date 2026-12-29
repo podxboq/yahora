@@ -18,10 +18,12 @@
 package com.podxboq.yahora.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import com.podxboq.yahora.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,7 +36,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
-class AboutDialogsTest {
+class AboutDialogTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -72,11 +74,23 @@ class AboutDialogsTest {
 
     @Test
     fun `a contributor links to their GitHub profile`() {
-        composeRule.setContent { ContributorsDialog(onDismiss = {}) }
+        composeRule.setContent { AboutDialog(onDismiss = {}) }
 
         composeRule.onNodeWithText("decitre").performScrollTo().performClick()
 
         assertEquals("https://github.com/decitre", nextOpened())
+    }
+
+    @Test
+    fun `contributors are drawn as small chips, side by side`() {
+        composeRule.setContent { AboutDialog(onDismiss = {}) }
+
+        val first = composeRule.onNodeWithText("decitre").getUnclippedBoundsInRoot()
+        val second = composeRule.onNodeWithText("Grazouillis").getUnclippedBoundsInRoot()
+
+        assertEquals(first.top, second.top)
+        assertTrue(first.right < second.left)
+        assertTrue(first.bottom - first.top < 48.dp)
     }
 
     @Test

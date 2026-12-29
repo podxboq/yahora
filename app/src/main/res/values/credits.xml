@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Names and addresses shown in "About" and "Contributors": the same in every language. -->
+<!-- Names and addresses shown in "About": the same in every language. -->
 <resources>
     <string name="author_name" translatable="false">podxboq</string>
 

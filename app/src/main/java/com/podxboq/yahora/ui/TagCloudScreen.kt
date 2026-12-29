@@ -688,10 +688,8 @@ private fun OverflowMenu(view: TagView, isNightMode: Boolean, callbacks: TagClou
     var expanded by remember { mutableStateOf(false) }
     // Fixed text with nothing to decide, so it never reaches the ViewModel.
     var isAboutVisible by rememberSaveable { mutableStateOf(false) }
-    var areContributorsVisible by rememberSaveable { mutableStateOf(false) }
 
     if (isAboutVisible) AboutDialog(onDismiss = { isAboutVisible = false })
-    if (areContributorsVisible) ContributorsDialog(onDismiss = { areContributorsVisible = false })
 
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -750,13 +748,6 @@ private fun OverflowMenu(view: TagView, isNightMode: Boolean, callbacks: TagClou
                 onClick = {
                     expanded = false
                     isAboutVisible = true
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_contributors)) },
-                onClick = {
-                    expanded = false
-                    areContributorsVisible = true
                 },
             )
         }

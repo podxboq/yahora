@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import com.podxboq.yahora.R
 import com.podxboq.yahora.data.Tag
-import com.podxboq.yahora.data.TagView
 
 /**
  * A colour as hue, saturation and lightness — the three things a person
@@ -113,7 +112,7 @@ private val Swatches = listOf(
 @Composable
 fun ColorPickerDialog(
     tag: Tag,
-    view: TagView,
+    chipStyle: TagChipStyle,
     onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -147,7 +146,7 @@ fun ColorPickerDialog(
                         name = tag.name,
                         isFavorite = tag.isFavorite,
                         color = Color(current.toArgb()),
-                        view = view,
+                        style = chipStyle,
                     )
                 }
 

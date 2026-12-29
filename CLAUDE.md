@@ -139,14 +139,24 @@ These are easy to get wrong; the spec is deliberate about each one.
 - Favorites are marked with a **star**, never by color alone, so the highlight
   survives color blindness and greyscale. The icon carries a content
   description.
-- The cloud uses a flowing layout where **each chip is as wide as its name**.
-  The spec's "uniform size" refers to typography — every tag uses the same font
-  size and weight, with no per-tag styling — not to a uniform chip width.
-- **The cloud has three views**, picked from the top bar: compact (32dp chips),
-  normal (48dp, the default) and list (one tag per full-width row). They exist
-  for poor eyesight and limited hand mobility, and change only size and layout:
-  order, star, colour and gestures are the same in all three. The choice is a
-  preference (`TagViewStore`), not part of the database or its backups.
+- The tags view uses a flowing layout where **each chip is as wide as its
+  name**. The spec's "uniform size" refers to typography — every tag uses the
+  same font size and weight, with no per-tag styling — not to a uniform chip
+  width.
+- **The cloud has three views**, picked from the top bar: tags (flowing 32dp
+  chips, the default), block (equal blocks in columns) and list (one tag per
+  full-width row). They exist for poor eyesight and limited hand mobility, and
+  change only size and layout: order, star, colour and gestures are the same in
+  all three. The three buttons stay put whichever is chosen. The choice is a
+  preference (`TagViewStore`), not part of the database or its backups. Up to
+  0.3.0 the flowing chips came in two sizes, saved as `COMPACT` and `NORMAL`;
+  both now read as tags, drawn as compact was, so an update never lands anyone
+  in blocks unasked. Whoever wants something larger to hit has the other two.
+- **Only the block view has settings** — columns, height, text size and spacing
+  (`BlockSettings`) — and "Block settings" is in the overflow menu only while
+  that view is showing. Every step applies at once behind the dialog.
+- **A chip is drawn in one place**, `TagChipFace`. What differs between views is
+  a `TagChipStyle`, never a second way of drawing it.
 - **The cloud's actions live in a fixed bottom bar**, never in a floating
   button. A button drawn over the cloud can hide a short chip completely, and
   invites a tap meant for a tag. The bar is a row, leaving room for more actions.

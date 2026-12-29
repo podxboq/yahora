@@ -34,9 +34,20 @@
     <string name="delete_failed">Could not delete %1$s: it has entries now</string>
 
     <!-- The three buttons in the top bar; read by screen readers. -->
-    <string name="view_compact">Compact view</string>
-    <string name="view_normal">Normal view</string>
+    <string name="view_tags">Tags view</string>
+    <string name="view_block">Block view</string>
     <string name="view_list">List view</string>
+
+    <!-- The block view's own settings: menu entry and dialog title. -->
+    <string name="block_settings">Block settings</string>
+    <string name="block_columns">Columns</string>
+    <string name="block_height">Height (dp)</string>
+    <string name="block_text_size">Text (sp)</string>
+    <string name="block_spacing">Spacing (dp)</string>
+    <!-- Read by screen readers on − and +. %1$s is one of the four labels above. -->
+    <string name="block_decrease">Decrease %1$s</string>
+    <string name="block_increase">Increase %1$s</string>
+    <string name="action_done">Done</string>
 
     <!-- Long-press context menu. -->
     <string name="tag_menu_view_entries">View entries</string>

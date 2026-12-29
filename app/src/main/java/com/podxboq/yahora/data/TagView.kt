@@ -18,43 +18,74 @@
 package com.podxboq.yahora.data
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * How the cloud draws its tags. A matter of how well the user sees and how
  * precisely they can tap; it never changes what a tag does or where it sorts.
  */
 enum class TagView {
-    /** Small flowing chips: the most tags on one screen. */
-    COMPACT,
+    /** Small flowing chips, each as wide as its name. The default. */
+    TAGS,
 
-    /** Flowing chips tall enough to hit comfortably. The default. */
-    NORMAL,
+    /** Large blocks of one size in columns, drawn to the user's [BlockSettings]. */
+    BLOCK,
 
     /** One tag per row, the whole row to touch. */
     LIST,
 }
 
 /**
- * Remembers the chosen [TagView]. It is a preference about this screen and
- * phone, not part of the log, so it lives outside the database and its backups.
+ * Remembers the chosen [TagView] and how blocks are drawn. They are preferences
+ * about this screen and phone, not part of the log, so they live outside the
+ * database and its backups.
  */
 interface TagViewStore {
     fun read(): TagView
     fun write(view: TagView)
+    fun readBlockSettings(): BlockSettings
+    fun writeBlockSettings(settings: BlockSettings)
 }
 
 class SharedPreferencesTagViewStore(private val preferences: SharedPreferences) : TagViewStore {
 
+    /**
+     * Falls back to [TagView.TAGS], which is also where the "COMPACT" and
+     * "NORMAL" that 0.3.0 saved belong: tags took the place of both.
+     */
     override fun read(): TagView {
         val saved = preferences.getString(KEY, null)
-        return TagView.entries.firstOrNull { it.name == saved } ?: TagView.NORMAL
+        return TagView.entries.firstOrNull { it.name == saved } ?: TagView.TAGS
     }
 
     override fun write(view: TagView) {
         preferences.edit().putString(KEY, view.name).apply()
     }
 
+    override fun readBlockSettings(): BlockSettings {
+        val defaults = BlockSettings()
+        return BlockSettings(
+            columns = preferences.getInt(KEY_BLOCK_COLUMNS, defaults.columns),
+            height = preferences.getInt(KEY_BLOCK_HEIGHT, defaults.height),
+            textSize = preferences.getInt(KEY_BLOCK_TEXT_SIZE, defaults.textSize),
+            spacing = preferences.getInt(KEY_BLOCK_SPACING, defaults.spacing),
+        ).coercedToLimits()
+    }
+
+    override fun writeBlockSettings(settings: BlockSettings) {
+        preferences.edit {
+            putInt(KEY_BLOCK_COLUMNS, settings.columns)
+            putInt(KEY_BLOCK_HEIGHT, settings.height)
+            putInt(KEY_BLOCK_TEXT_SIZE, settings.textSize)
+            putInt(KEY_BLOCK_SPACING, settings.spacing)
+        }
+    }
+
     private companion object {
         const val KEY = "tag_view"
+        const val KEY_BLOCK_COLUMNS = "block_columns"
+        const val KEY_BLOCK_HEIGHT = "block_height"
+        const val KEY_BLOCK_TEXT_SIZE = "block_text_size"
+        const val KEY_BLOCK_SPACING = "block_spacing"
     }
 }

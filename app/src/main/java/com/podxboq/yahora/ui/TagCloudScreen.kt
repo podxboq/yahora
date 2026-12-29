@@ -39,6 +39,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -80,19 +83,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.podxboq.yahora.R
 import com.podxboq.yahora.data.Backup
 import com.podxboq.yahora.data.BackupProblem
+import com.podxboq.yahora.data.BlockSettings
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagName
 import com.podxboq.yahora.data.TagView
@@ -106,6 +113,9 @@ import java.util.Date
  */
 data class TagCloudCallbacks(
     val onViewSelected: (TagView) -> Unit,
+    val onBlockSettingsClick: () -> Unit,
+    val onBlockSettingsChange: (BlockSettings) -> Unit,
+    val onDismissBlockSettings: () -> Unit,
     val onAddTagClick: () -> Unit,
     val onDraftNameChange: (String) -> Unit,
     val onConfirmAddTag: () -> Unit,
@@ -172,6 +182,9 @@ fun TagCloudScreen(
         snackbarHostState = snackbarHostState,
         callbacks = TagCloudCallbacks(
             onViewSelected = viewModel::onViewSelected,
+            onBlockSettingsClick = viewModel::onBlockSettingsClick,
+            onBlockSettingsChange = viewModel::onBlockSettingsChange,
+            onDismissBlockSettings = viewModel::onDismissBlockSettings,
             onAddTagClick = viewModel::onAddTagClick,
             onDraftNameChange = viewModel::onDraftNameChange,
             onConfirmAddTag = viewModel::onConfirmAddTag,
@@ -262,15 +275,37 @@ fun TagCloudContent(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     ViewSwitcher(state.tagView, callbacks.onViewSelected)
-                    OverflowMenu(callbacks)
+                    OverflowMenu(state.tagView, callbacks)
                 },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = { CloudActionBar(callbacks) },
     ) { innerPadding ->
+        val chipStyle = state.tagView.chipStyle(state.blockSettings)
+
         if (state.tags.isEmpty()) {
             EmptyTagCloud(modifier = Modifier.padding(innerPadding))
+        } else if (state.tagView == TagView.BLOCK) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(state.blockSettings.columns),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(state.blockSettings.spacing.dp),
+                verticalArrangement = Arrangement.spacedBy(state.blockSettings.spacing.dp),
+            ) {
+                items(state.tags, key = { it.id }) { tag ->
+                    TagChip(
+                        tag = tag,
+                        style = chipStyle,
+                        isMenuOpen = state.menuTagId == tag.id,
+                        hasEntries = state.hasEntries(tag.id),
+                        callbacks = callbacks,
+                    )
+                }
+            }
         } else {
             FlowRow(
                 modifier = Modifier
@@ -279,12 +314,14 @@ fun TagCloudContent(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(state.tagView.rowSpacing),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (state.tagView == TagView.LIST) 8.dp else 4.dp,
+                ),
             ) {
                 state.tags.forEach { tag ->
                     TagChip(
                         tag = tag,
-                        view = state.tagView,
+                        style = chipStyle,
                         isMenuOpen = state.menuTagId == tag.id,
                         hasEntries = state.hasEntries(tag.id),
                         callbacks = callbacks,
@@ -292,6 +329,14 @@ fun TagCloudContent(
                 }
             }
         }
+    }
+
+    if (state.isBlockSettingsVisible) {
+        BlockSettingsDialog(
+            settings = state.blockSettings,
+            onChange = callbacks.onBlockSettingsChange,
+            onDismiss = callbacks.onDismissBlockSettings,
+        )
     }
 
     if (state.isAddDialogVisible) {
@@ -308,7 +353,7 @@ fun TagCloudContent(
     state.colouringTag?.let { tag ->
         ColorPickerDialog(
             tag = tag,
-            view = state.tagView,
+            chipStyle = state.tagView.chipStyle(state.blockSettings),
             onConfirm = callbacks.onConfirmColor,
             onDismiss = callbacks.onDismissColorDialog,
         )
@@ -342,28 +387,30 @@ fun TagCloudContent(
  *
  * Built on [Surface] rather than `SuggestionChip` because the chip owns its
  * click handling and never reports a long press, which is the gesture the
- * context menu needs. The chip is as wide as its own name; every tag shares one
- * type style, which is what the spec's "uniform size" means.
+ * context menu needs. Every tag shares one [style], which is what the spec's
+ * "uniform size" means.
  */
 @Composable
 private fun TagChip(
     tag: Tag,
-    view: TagView,
+    style: TagChipStyle,
     isMenuOpen: Boolean,
     hasEntries: Boolean,
     callbacks: TagCloudCallbacks,
 ) {
     val hostView = LocalView.current
 
-    val width = if (view == TagView.LIST) Modifier.fillMaxWidth() else Modifier
+    val width = if (style.fillsWidth) Modifier.fillMaxWidth() else Modifier
 
     Box(width) {
         TagChipFace(
             name = tag.name,
             isFavorite = tag.isFavorite,
             color = tag.color?.let(::Color),
-            view = view,
+            style = style,
             modifier = width
+                // So the press ripple keeps to the chip's rounded corners.
+                .clip(MaterialTheme.shapes.small)
                 .combinedClickable(
                     role = Role.Button,
                     onClick = {
@@ -456,7 +503,7 @@ fun TagChipFace(
     name: String,
     isFavorite: Boolean,
     color: Color?,
-    view: TagView,
+    style: TagChipStyle,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.small
@@ -471,18 +518,21 @@ fun TagChipFace(
         }
         Surface(
             modifier = Modifier
-                .then(if (view == TagView.LIST) Modifier.fillMaxWidth() else Modifier)
+                .then(if (style.fillsWidth) Modifier.fillMaxWidth() else Modifier)
                 .padding(start = if (color != null) ChipPaddingStart else 0.dp)
-                .heightIn(min = view.chipHeight),
+                .heightIn(min = style.minHeight),
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             border = BorderStroke(1.dp, color ?: MaterialTheme.colorScheme.outline),
         ) {
             Row(
-                modifier = Modifier.padding(start = ChipPaddingStart, end = 12.dp),
+                modifier = Modifier.padding(start = ChipPaddingStart, top = 4.dp, end = 12.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(
+                    4.dp,
+                    if (style.isCentered) Alignment.CenterHorizontally else Alignment.Start,
+                ),
             ) {
                 if (isFavorite) {
                     Icon(
@@ -495,10 +545,8 @@ fun TagChipFace(
                 // the length cap alone does not guarantee the name fits.
                 Text(
                     text = name,
-                    style = view.textStyle,
-                    // A list row has room to grow downwards, so there the whole
-                    // name shows however large the system font is.
-                    maxLines = if (view == TagView.LIST) Int.MAX_VALUE else 1,
+                    style = style.textStyle,
+                    maxLines = style.maxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -506,26 +554,48 @@ fun TagChipFace(
     }
 }
 
-private val TagView.chipHeight: Dp
-    get() = when (this) {
-        TagView.COMPACT -> 32.dp
-        TagView.NORMAL -> 48.dp
-        TagView.LIST -> 56.dp
-    }
+/** What tells one way of drawing a chip from another; everything else is shared. */
+data class TagChipStyle(
+    val minHeight: Dp,
+    val textStyle: TextStyle,
+    /** Whether the chip takes the width it is given instead of its name's. */
+    val fillsWidth: Boolean = false,
+    /**
+     * A chip with a width of its own can grow downwards, so there the whole name
+     * shows however large the system font is.
+     */
+    val maxLines: Int = if (fillsWidth) Int.MAX_VALUE else 1,
+    val isCentered: Boolean = false,
+)
 
-private val TagView.rowSpacing: Dp
-    get() = when (this) {
-        TagView.COMPACT -> 4.dp
-        TagView.NORMAL -> 12.dp
-        TagView.LIST -> 8.dp
-    }
+@Composable
+private fun TagView.chipStyle(blockSettings: BlockSettings): TagChipStyle = when (this) {
+    TagView.TAGS -> compactChipStyle()
 
-private val TagView.textStyle: TextStyle
-    @Composable get() = when (this) {
-        TagView.COMPACT -> MaterialTheme.typography.labelLarge
-        TagView.NORMAL -> MaterialTheme.typography.titleMedium
-        TagView.LIST -> MaterialTheme.typography.titleLarge
-    }
+    TagView.BLOCK -> TagChipStyle(
+        minHeight = blockSettings.height.dp,
+        textStyle = MaterialTheme.typography.titleLarge.copy(
+            fontSize = blockSettings.textSize.sp,
+            lineHeight = (blockSettings.textSize + 4).sp,
+            textAlign = TextAlign.Center,
+            // Four columns leave long words no choice but to break; this has
+            // them break between syllables.
+            hyphens = Hyphens.Auto,
+        ),
+        fillsWidth = true,
+        isCentered = true,
+    )
+
+    TagView.LIST -> TagChipStyle(
+        minHeight = 56.dp,
+        textStyle = MaterialTheme.typography.titleLarge,
+        fillsWidth = true,
+    )
+}
+
+/** The small chip of the tags view, which the statistics draw too. */
+@Composable
+internal fun compactChipStyle() = TagChipStyle(32.dp, MaterialTheme.typography.labelLarge)
 
 /** The chip's padding before its content, and so also how far a colour tab shows. */
 private val ChipPaddingStart = 12.dp
@@ -582,25 +652,25 @@ private fun ViewSwitcher(selected: TagView, onSelect: (TagView) -> Unit) {
 
 private val TagView.icon: Int
     get() = when (this) {
-        TagView.COMPACT -> R.drawable.ic_view_compact
-        TagView.NORMAL -> R.drawable.ic_view_normal
+        TagView.TAGS -> R.drawable.ic_view_tags
+        TagView.BLOCK -> R.drawable.ic_view_block
         TagView.LIST -> R.drawable.ic_view_list
     }
 
 private val TagView.label: Int
     get() = when (this) {
-        TagView.COMPACT -> R.string.view_compact
-        TagView.NORMAL -> R.string.view_normal
+        TagView.TAGS -> R.string.view_tags
+        TagView.BLOCK -> R.string.view_block
         TagView.LIST -> R.string.view_list
     }
 
 /**
- * What the app does with the log as a whole, rather than with one tag. Out of
- * the way on purpose: it is used once in a long while, and the cloud is for
- * tapping.
+ * How the app looks and what it does with the log as a whole, rather than with
+ * one tag. Out of the way on purpose: it is used once in a long while, and the
+ * cloud is for tapping.
  */
 @Composable
-private fun OverflowMenu(callbacks: TagCloudCallbacks) {
+private fun OverflowMenu(view: TagView, callbacks: TagCloudCallbacks) {
     var expanded by remember { mutableStateOf(false) }
 
     Box {
@@ -611,6 +681,16 @@ private fun OverflowMenu(callbacks: TagCloudCallbacks) {
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            // Only the block view has anything to tune, so only there is it offered.
+            if (view == TagView.BLOCK) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.block_settings)) },
+                    onClick = {
+                        expanded = false
+                        callbacks.onBlockSettingsClick()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_statistics)) },
                 onClick = {
@@ -770,7 +850,7 @@ private fun TagCloudContentPreview() {
             ),
             callbacks = TagCloudCallbacks(
                 {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                {}, {}, {}, {}, {}, {},
+                {}, {}, {}, {}, {}, {}, {}, {}, {},
             ),
         )
     }

@@ -21,6 +21,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -44,10 +45,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.podxboq.yahora.data.Backup
+import com.podxboq.yahora.data.BlockSettings
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.data.Tag
 import com.podxboq.yahora.data.TagView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -584,8 +587,8 @@ class TagCloudContentTest {
         }
 
         composeRule.onNodeWithContentDescription("List view").assertIsSelected()
-        composeRule.onNodeWithContentDescription("Normal view").assertIsNotSelected()
-        composeRule.onNodeWithContentDescription("Compact view").assertIsNotSelected()
+        composeRule.onNodeWithContentDescription("Block view").assertIsNotSelected()
+        composeRule.onNodeWithContentDescription("Tags view").assertIsNotSelected()
     }
 
     @Test
@@ -598,26 +601,18 @@ class TagCloudContentTest {
             )
         }
 
-        composeRule.onNodeWithContentDescription("Compact view").performClick()
+        composeRule.onNodeWithContentDescription("Block view").performClick()
         composeRule.onNodeWithContentDescription("List view").performClick()
 
-        assertEquals(listOf(TagView.COMPACT, TagView.LIST), asked)
+        assertEquals(listOf(TagView.BLOCK, TagView.LIST), asked)
     }
 
     @Test
-    fun `the compact view keeps the small chips`() {
-        showTea(TagView.COMPACT)
+    fun `the tags view keeps the small chips`() {
+        showTea(TagView.TAGS)
 
-        val height = composeRule.onNodeWithText("Tea").getUnclippedBoundsInRoot()
-            .let { it.bottom - it.top }
-        assert(height < 48.dp) { "A compact chip should stay small, was $height" }
-    }
-
-    @Test
-    fun `the normal view has chips tall enough to hit`() {
-        showTea(TagView.NORMAL)
-
-        composeRule.onNodeWithText("Tea").assertHeightIsAtLeast(48.dp)
+        val height = boundsOf("Tea").let { it.bottom - it.top }
+        assertTrue("A chip should stay small, was $height", height < 48.dp)
     }
 
     @Test
@@ -645,6 +640,112 @@ class TagCloudContentTest {
         assert(coffee.getUnclippedBoundsInRoot().bottom <= tea.getUnclippedBoundsInRoot().top)
     }
 
+    @Test
+    fun `the block view lays tags out in equal columns, alphabetical row by row`() {
+        showBlocks(BlockSettings(columns = 2, height = 96))
+
+        val coffee = boundsOf("Coffee")
+        val tea = boundsOf("Tea")
+        val water = boundsOf("Water")
+
+        assertEquals(coffee.top, tea.top)
+        assertTrue(coffee.right < tea.left)
+        assertEquals((coffee.right - coffee.left).value, (tea.right - tea.left).value, 1f)
+        assertTrue(water.top > coffee.bottom)
+        assertEquals(coffee.left, water.left)
+        composeRule.onNodeWithText("Tea").assertHeightIsAtLeast(96.dp)
+    }
+
+    @Test
+    fun `a tap on a block logs once and a long press only opens its menu`() {
+        val taps = mutableListOf<String>()
+        val longPresses = mutableListOf<String>()
+        showBlocks(
+            BlockSettings(),
+            noopCallbacks.copy(
+                onTagClick = { taps += it.name },
+                onTagLongClick = { longPresses += it.name },
+            ),
+        )
+
+        composeRule.onNodeWithText("Tea").performClick()
+        composeRule.onNodeWithText("Water").performTouchInput { longClick() }
+
+        assertEquals(listOf("Tea"), taps)
+        assertEquals(listOf("Water"), longPresses)
+    }
+
+    @Test
+    fun `the block settings are offered only in the block view`() {
+        var view by mutableStateOf(TagView.TAGS)
+        composeRule.setContent {
+            TagCloudContent(state = TagCloudUiState(tagView = view), callbacks = noopCallbacks)
+        }
+        composeRule.onNodeWithContentDescription("More options").performClick()
+
+        composeRule.onNodeWithText("Block settings").assertDoesNotExist()
+        view = TagView.LIST
+        composeRule.onNodeWithText("Block settings").assertDoesNotExist()
+        view = TagView.BLOCK
+        composeRule.onNodeWithText("Block settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the three view buttons stay in place in the block view`() {
+        showBlocks(BlockSettings())
+
+        composeRule.onNodeWithContentDescription("Tags view").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Block view").assertIsSelected()
+        composeRule.onNodeWithContentDescription("List view").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the block settings step each value and stop at their limits`() {
+        var settings by mutableStateOf(BlockSettings(columns = 3))
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(
+                    tagView = TagView.BLOCK,
+                    blockSettings = settings,
+                    isBlockSettingsVisible = true,
+                ),
+                callbacks = noopCallbacks.copy(onBlockSettingsChange = { settings = it }),
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Increase Columns").performClick()
+        composeRule.onNodeWithContentDescription("Increase Columns").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Decrease Height (dp)").performClick()
+        composeRule.onNodeWithContentDescription("Increase Text (sp)").performClick()
+        composeRule.onNodeWithContentDescription("Decrease Spacing (dp)").performClick()
+
+        assertEquals(BlockSettings(columns = 4, height = 96, textSize = 22, spacing = 4), settings)
+        composeRule.onNodeWithContentDescription("Decrease Spacing (dp)").assertIsNotEnabled()
+    }
+
+    private fun boundsOf(name: String) =
+        composeRule.onNodeWithText(name).getUnclippedBoundsInRoot()
+
+    private fun showBlocks(
+        settings: BlockSettings,
+        callbacks: TagCloudCallbacks = noopCallbacks,
+    ) {
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(
+                    tags = listOf(
+                        Tag(id = 2, name = "Coffee"),
+                        Tag(id = 1, name = "Tea"),
+                        Tag(id = 3, name = "Water", isFavorite = true),
+                    ),
+                    tagView = TagView.BLOCK,
+                    blockSettings = settings,
+                ),
+                callbacks = callbacks,
+            )
+        }
+    }
+
     private fun showTea(view: TagView) {
         composeRule.setContent {
             TagCloudContent(
@@ -656,6 +757,9 @@ class TagCloudContentTest {
 
     private val noopCallbacks = TagCloudCallbacks(
         onViewSelected = {},
+        onBlockSettingsClick = {},
+        onBlockSettingsChange = {},
+        onDismissBlockSettings = {},
         onAddTagClick = {},
         onDraftNameChange = {},
         onConfirmAddTag = {},

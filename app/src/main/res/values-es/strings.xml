@@ -21,9 +21,18 @@
     <string name="rename_failed">No se pudo renombrar %1$s: esa etiqueta ya no existe</string>
     <string name="delete_failed">No se pudo borrar %1$s: ahora tiene registros</string>
 
-    <string name="view_compact">Vista compacta</string>
-    <string name="view_normal">Vista normal</string>
+    <string name="view_tags">Vista de etiquetas</string>
+    <string name="view_block">Vista de bloque</string>
     <string name="view_list">Vista de lista</string>
+
+    <string name="block_settings">Ajustes de bloque</string>
+    <string name="block_columns">Columnas</string>
+    <string name="block_height">Altura (dp)</string>
+    <string name="block_text_size">Texto (sp)</string>
+    <string name="block_spacing">Espacio (dp)</string>
+    <string name="block_decrease">Disminuir %1$s</string>
+    <string name="block_increase">Aumentar %1$s</string>
+    <string name="action_done">Listo</string>
 
     <string name="tag_menu_view_entries">Ver registros</string>
     <string name="tag_menu_rename">Renombrar</string>

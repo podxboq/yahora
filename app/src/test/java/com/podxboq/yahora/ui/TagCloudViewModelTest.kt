@@ -21,6 +21,7 @@ import android.net.Uri
 import androidx.room.Room
 import com.podxboq.yahora.data.BackupProblem
 import com.podxboq.yahora.data.BackupRepository
+import com.podxboq.yahora.data.BlockSettings
 import com.podxboq.yahora.data.Entry
 import com.podxboq.yahora.data.EntryRepository
 import com.podxboq.yahora.data.InMemoryBackupFiles
@@ -106,10 +107,32 @@ class TagCloudViewModelTest {
             tagViewStore = store,
         )
 
-        choosing.onViewSelected(TagView.COMPACT)
+        choosing.onViewSelected(TagView.BLOCK)
 
-        assertEquals(TagView.COMPACT, choosing.uiState.value.tagView)
-        assertEquals(TagView.COMPACT, store.read())
+        assertEquals(TagView.BLOCK, choosing.uiState.value.tagView)
+        assertEquals(TagView.BLOCK, store.read())
+    }
+
+    @Test
+    fun `changing the block settings shows them and remembers them`() = runTest(dispatcher) {
+        val store = InMemoryTagViewStore()
+        val adjusting = TagCloudViewModel(
+            tagRepository = TagRepository(database.tagDao()),
+            entryRepository = EntryRepository(database.entryDao()) { NOW },
+            backupRepository = backupRepository(),
+            tagViewStore = store,
+        )
+        val wider = BlockSettings(columns = 1)
+
+        adjusting.onBlockSettingsClick()
+        assertTrue(adjusting.uiState.value.isBlockSettingsVisible)
+
+        adjusting.onBlockSettingsChange(wider)
+        assertEquals(wider, adjusting.uiState.value.blockSettings)
+        assertEquals(wider, store.readBlockSettings())
+
+        adjusting.onDismissBlockSettings()
+        assertFalse(adjusting.uiState.value.isBlockSettingsVisible)
     }
 
     @Test

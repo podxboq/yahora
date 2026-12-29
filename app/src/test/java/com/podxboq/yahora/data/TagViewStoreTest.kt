@@ -31,8 +31,8 @@ class TagViewStoreTest {
         .getSharedPreferences("view-test", Context.MODE_PRIVATE)
 
     @Test
-    fun `the normal view is shown until another one is chosen`() {
-        assertEquals(TagView.NORMAL, SharedPreferencesTagViewStore(preferences).read())
+    fun `the tags view is shown until another one is chosen`() {
+        assertEquals(TagView.TAGS, SharedPreferencesTagViewStore(preferences).read())
     }
 
     @Test
@@ -43,9 +43,46 @@ class TagViewStoreTest {
     }
 
     @Test
-    fun `a view this version does not know falls back to normal`() {
+    fun `a view this version does not know falls back to tags`() {
         preferences.edit().putString("tag_view", "MOSAIC").commit()
 
-        assertEquals(TagView.NORMAL, SharedPreferencesTagViewStore(preferences).read())
+        assertEquals(TagView.TAGS, SharedPreferencesTagViewStore(preferences).read())
+    }
+
+    /** What 0.3.0 wrote, before its two flowing views became one. */
+    @Test
+    fun `an update moves the compact and normal views to tags and keeps the list`() {
+        val moved = listOf("COMPACT", "NORMAL", "LIST").map { saved ->
+            preferences.edit().putString("tag_view", saved).commit()
+            SharedPreferencesTagViewStore(preferences).read()
+        }
+
+        assertEquals(listOf(TagView.TAGS, TagView.TAGS, TagView.LIST), moved)
+    }
+
+    @Test
+    fun `the block settings have defaults until they are changed`() {
+        assertEquals(BlockSettings(), SharedPreferencesTagViewStore(preferences).readBlockSettings())
+    }
+
+    @Test
+    fun `the block settings are remembered`() {
+        val chosen = BlockSettings(columns = 3, height = 96, textSize = 26, spacing = 12)
+
+        SharedPreferencesTagViewStore(preferences).writeBlockSettings(chosen)
+
+        assertEquals(chosen, SharedPreferencesTagViewStore(preferences).readBlockSettings())
+    }
+
+    @Test
+    fun `block settings out of range are brought back into it`() {
+        SharedPreferencesTagViewStore(preferences).writeBlockSettings(
+            BlockSettings(columns = 0, height = 9_000, textSize = 1, spacing = 500),
+        )
+
+        assertEquals(
+            BlockSettings(columns = 1, height = 224, textSize = 14, spacing = 20),
+            SharedPreferencesTagViewStore(preferences).readBlockSettings(),
+        )
     }
 }

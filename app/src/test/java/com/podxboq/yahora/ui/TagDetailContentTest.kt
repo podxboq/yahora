@@ -17,6 +17,8 @@
  */
 package com.podxboq.yahora.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,6 +31,8 @@ import androidx.compose.ui.test.performTouchInput
 import com.podxboq.yahora.data.Entry
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -329,6 +333,51 @@ class TagDetailContentTest {
         }
 
         composeRule.onNodeWithContentDescription("More options").assertDoesNotExist()
+    }
+
+    @Test
+    fun `each level of the history has a weight of its own`() {
+        composeRule.setContent {
+            TagDetailContent(
+                state = stateOf(expanded = setOf("2026-08", "2026-08-14")),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        val weights = listOf("August 2026", "Friday 14", "18:00:00")
+            .map { composeRule.styleOf(it).fontWeight!!.weight }
+
+        assertTrue("Expected each level lighter than the last, was $weights", weights[0] > weights[1])
+        assertTrue("Expected each level lighter than the last, was $weights", weights[1] > weights[2])
+    }
+
+    @Test
+    fun `deleting an entry is coloured as a warning, cancelling is not`() {
+        val entry = entryAt(1, "2026-08-14T18:00:00")
+        assertWarns(stateOf(pendingDeletion = TimeNode(LocalDateTime.parse("2026-08-14T18:00:00"), entry)))
+    }
+
+    @Test
+    fun `deleting a block is coloured as a warning, cancelling is not`() {
+        assertWarns(
+            stateOf(
+                bulkDeletion = PendingBulkDeletion(
+                    scope = DeletionScope.AllEntries,
+                    entries = listOf(entryAt(1, "2026-08-14T18:00:00")),
+                ),
+            ),
+        )
+    }
+
+    private fun assertWarns(state: TagDetailUiState) {
+        var warning = Color.Unspecified
+        composeRule.setContent {
+            warning = MaterialTheme.colorScheme.error
+            TagDetailContent(state = state, callbacks = noopCallbacks)
+        }
+
+        assertEquals(warning, composeRule.styleOf("Delete").color)
+        assertTrue(composeRule.styleOf("Cancel").color != warning)
     }
 
     private fun stateOf(

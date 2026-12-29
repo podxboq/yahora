@@ -55,6 +55,9 @@ private val NightColorScheme = darkColorScheme(
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFF49241D),
     inverseOnSurface = EmberText,
+    // Redder than the default, which is as pale as the rest of this palette.
+    error = Color(0xFFFF5449),
+    onError = Color.Black,
     outline = Color(0xFF99584C),
     outlineVariant = Color(0xFF61362D),
     surfaceContainerLowest = Color.Black,

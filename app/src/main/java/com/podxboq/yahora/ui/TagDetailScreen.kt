@@ -19,6 +19,7 @@ package com.podxboq.yahora.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -273,9 +275,10 @@ private fun BulkDeletionDialog(
         title = { Text(pluralStringResource(R.plurals.bulk_delete_dialog_title, count, count)) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = callbacks.onConfirmBulkDeletion) {
-                Text(stringResource(R.string.action_delete))
-            }
+            DestructiveButton(
+                label = stringResource(R.string.action_delete),
+                onClick = callbacks.onConfirmBulkDeletion,
+            )
         },
         dismissButton = {
             TextButton(onClick = callbacks.onDismissBulkDeletion) {
@@ -296,9 +299,10 @@ private fun DeleteEntryDialog(node: TimeNode, callbacks: TagDetailCallbacks) {
         title = { Text(stringResource(R.string.delete_entry_dialog_title)) },
         text = { Text(stringResource(R.string.delete_entry_dialog_text, node.label())) },
         confirmButton = {
-            TextButton(onClick = callbacks.onConfirmDeleteEntry) {
-                Text(stringResource(R.string.action_delete))
-            }
+            DestructiveButton(
+                label = stringResource(R.string.action_delete),
+                onClick = callbacks.onConfirmDeleteEntry,
+            )
         },
         dismissButton = {
             TextButton(onClick = callbacks.onDismissDeleteEntry) {
@@ -347,6 +351,14 @@ private fun TreeRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // Months sit on a faint band, so a long history reads as blocks.
+                .then(
+                    if (row.node is MonthNode) {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    } else {
+                        Modifier
+                    },
+                )
                 .then(
                     if (entry != null) {
                         // The short tap is left free on purpose: editing a
@@ -388,7 +400,7 @@ private fun TreeRow(
             Text(
                 text = row.node.label(),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = row.node.fontWeight),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -464,6 +476,14 @@ private fun EntryNode.label(): String {
         is TimeNode -> dateFormatter(R.string.entry_time_pattern, locale).format(time)
     }
 }
+
+/** The eye finds months, days and entries by weight, without counting indents. */
+private val EntryNode.fontWeight: FontWeight
+    get() = when (this) {
+        is MonthNode -> FontWeight.Bold
+        is DayNode -> FontWeight.Medium
+        is TimeNode -> FontWeight.Normal
+    }
 
 @Composable
 private fun dateFormatter(patternRes: Int, locale: Locale): DateTimeFormatter =

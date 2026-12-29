@@ -47,6 +47,25 @@ class ThemeTest {
         assertEquals(Color.Black, background)
     }
 
+    /** The usual actions are warm at night, so a pale warning would pass for one. */
+    @Test
+    fun `at night a warning is legible and stands apart from other actions`() {
+        var contrast = 0f
+        var saturationGap = 0f
+        composeRule.setContent {
+            YahoraTheme(isNightMode = true) {
+                val scheme = MaterialTheme.colorScheme
+                contrast = (scheme.error.luminance() + 0.05f) /
+                    (scheme.surfaceContainerHigh.luminance() + 0.05f)
+                saturationGap = scheme.primary.green - scheme.error.green
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertTrue("contrast was $contrast", contrast >= 4.5f)
+        assertTrue("green gap was $saturationGap", saturationGap > 0.2f)
+    }
+
     @Test
     fun `a tag colour is untouched by day`() {
         assertEquals(Color.Yellow, tagColorIn(isNightMode = false))

@@ -17,8 +17,10 @@
  */
 package com.podxboq.yahora.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -502,6 +504,21 @@ class TagCloudContentTest {
         composeRule.onNodeWithText("Restore").performClick()
 
         assert(confirmed) { "Expected the restore to be confirmed" }
+    }
+
+    @Test
+    fun `restoring is coloured as a warning, cancelling is not`() {
+        var warning = Color.Unspecified
+        composeRule.setContent {
+            warning = MaterialTheme.colorScheme.error
+            TagCloudContent(
+                state = TagCloudUiState(pendingRestore = Backup(emptyList(), emptyList(), 0)),
+                callbacks = noopCallbacks,
+            )
+        }
+
+        assertEquals(warning, composeRule.styleOf("Restore").color)
+        assertTrue(composeRule.styleOf("Cancel").color != warning)
     }
 
     @Test

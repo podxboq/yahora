@@ -46,6 +46,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.podxboq.yahora.data.Backup
@@ -204,6 +205,40 @@ class TagCloudContentTest {
 
         assert(typed == "Coffee") { "Expected the typed name to be reported, was $typed" }
         assert(confirmed) { "Expected the confirm action to be invoked" }
+    }
+
+    /** In landscape the keyboard covers the dialog's buttons, but never its own key. */
+    @Test
+    fun `the keyboard's done key creates the tag`() {
+        var confirmations = 0
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(isAddDialogVisible = true, draftName = "Coffee"),
+                callbacks = noopCallbacks.copy(onConfirmAddTag = { confirmations++ }),
+            )
+        }
+
+        composeRule.onNodeWithText("Name").performImeAction()
+
+        assertEquals(1, confirmations)
+    }
+
+    @Test
+    fun `the keyboard's done key renames the tag`() {
+        var confirmations = 0
+        composeRule.setContent {
+            TagCloudContent(
+                state = TagCloudUiState(
+                    renamingTag = Tag(id = 1, name = "Coffee"),
+                    draftName = "Tea",
+                ),
+                callbacks = noopCallbacks.copy(onConfirmRename = { confirmations++ }),
+            )
+        }
+
+        composeRule.onNodeWithText("Name").performImeAction()
+
+        assertEquals(1, confirmations)
     }
 
     @Test

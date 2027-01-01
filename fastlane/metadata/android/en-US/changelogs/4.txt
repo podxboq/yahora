@@ -1,0 +1,11 @@
+New block view: large, equal blocks in one to four columns, with adjustable height, text size and spacing.
+
+Night mode, in the ⋮ menu: warm colours on black.
+
+The normal view is gone: tags are now the small chips of the compact view. For something larger, try blocks or the list.
+
+A tag's history is easier to read, and confirming a deletion is coloured as a warning.
+
+The keyboard's ✓ key now creates the tag.
+
+"About" thanks the people who helped improve Yahora.
